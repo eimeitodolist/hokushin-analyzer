@@ -9,3 +9,8 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
+      # 英単語アプリ：生徒用の合言葉と、先生用（ランキングからの削除）の合言葉
+      - key: EITANGO_CODE
+        sync: false
+      - key: EITANGO_ADMIN
+        sync: false

@@ -116,6 +116,8 @@ h1 span{color:var(--red)}
 .rank .no{color:var(--muted)}
 .rank .no.top{color:var(--gold-deep);font-size:1.2rem}
 .rank .cnt{font-size:1rem;font-weight:900;color:var(--fg)}
+.lead.err{color:var(--ng);font-weight:700}
+.pill.del{background:var(--ng-bg);color:var(--ng)}
 .toast{background:var(--gold-bg);color:var(--gold-deep);border-radius:16px;padding:10px 14px;font-weight:900;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 .toast .maru{width:72px;height:72px;flex:none}
 .users .row{grid-template-columns:auto 1fr auto}
@@ -274,6 +276,19 @@ const wkPts=u=>u.wk&&u.wk.id===weekId()?u.wk.pts:0;
 function addPts(g){U.pts+=g;if(!U.wk||U.wk.id!==weekId())U.wk={id:weekId(),pts:0};U.wk.pts+=g}
 const PT={choice:10,write:15,stamp:20,card:100,perfect:30};
 
+/* ---- サーバー連携（塾のサーバーで開いたときだけ。つながらなければ端末内だけで動く） ---- */
+const API='/api/eitango';let NET={on:false,needCode:false,admin:false};
+let CODE='';try{CODE=localStorage.getItem(KEY+'-code')||''}catch(e){}
+const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+async function api(path,body,extra){
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers:Object.assign({'content-type':'application/json','x-eitango-code':encodeURIComponent(CODE)},extra),body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw Object.assign(new Error('api'),{status:r.status});return r.json()}
+/* 送るのはニックネームとポイントだけ */
+function sync(){
+  if(!NET.on||!U)return Promise.resolve();
+  if(!U.sid){U.sid=rid(12);U.tok=rid(24);save()}
+  return api('/score',{id:U.sid,token:U.tok,name:U.name,pts:U.pts,wkId:weekId(),wkPts:wkPts(U),stamps:U.days.length}).catch(()=>{})}
+
 /* ---- 判定 ---- */
 const norm=s=>s.trim().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').replace(/[.?!。]+$/,'');
 function judge(it,input){
@@ -317,19 +332,46 @@ function users(delMode,armed){
     !delMode&&list.length?h('button',{class:'plain',on:{click:()=>users(true)}},'なまえを消す'):null
   );
 }
-function ranking(tab){
-  tab=tab||'wk';const get=tab==='wk'?wkPts:u=>u.pts;
-  const list=Object.values(DB.users).sort((a,b)=>get(b)-get(a));
-  const tabBtn=(v,t)=>h('button',{'aria-pressed':String(tab===v),on:{click:()=>ranking(v)}},t);
+async function ranking(tab,adm){
+  tab=tab||'wk';adm=adm||{};
+  const tabBtn=(v,t)=>h('button',{'aria-pressed':String(tab===v),on:{click:()=>ranking(v,adm)}},t);
+  const head=[h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>U?home():users()}},'←'),h('h1',{text:'ランキング'})),
+    h('div',{class:'mode',role:'group','aria-label':'期間'},tabBtn('wk','今週'),tabBtn('all','ぜんぶ'))];
+  let list=null;
+  if(NET.on){
+    show(head,h('p',{class:'lead',text:'よみこみ中…'}));
+    try{await sync();const r=await api('/ranking');list=r.users.map(u=>({id:u.id,name:u.name,pts:u.pts,wk:u.wkPts,me:!!U&&u.id===U.sid}))}catch(e){}
+  }
+  const online=!!list;
+  if(!list)list=Object.values(DB.users).map(u=>({name:u.name,pts:u.pts,wk:wkPts(u),me:u===U}));
+  const get=u=>tab==='wk'?u.wk:u.pts;list.sort((a,b)=>get(b)-get(a));
   let rank=0,prev=null;
-  show(
-    h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>U?home():users()}},'←'),h('h1',{text:'ランキング'})),
-    h('div',{class:'mode',role:'group','aria-label':'期間'},tabBtn('wk','今週'),tabBtn('all','ぜんぶ')),
-    h('p',{class:'lead',text:tab==='wk'?'月曜日から日曜日までにためたポイント':'いままでにためたポイント'}),
+  const keyInp=h('input',{id:'admincode',type:'password',autocomplete:'off','aria-label':'先生用の合言葉',placeholder:'先生用の合言葉'});
+  show(head,
+    h('p',{class:'lead',text:(online?'みんなのランキング・':'この端末のランキング・')+(tab==='wk'?'月曜から日曜のポイント':'いままでのポイント')}),
+    adm.msg?h('p',{class:'lead err',text:adm.msg}):null,
     h('div',{class:'list rank'},list.map((u,i)=>{const p=get(u);if(p!==prev){rank=i+1;prev=p}
-      return h('div',{class:'row'+(u===U?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
-        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:u.name}),h('span',{class:'cnt',text:p+' pt'}))}))
+      return h('div',{class:'row'+(u.me?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
+        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:u.name}),
+        adm.key&&online?h('button',{class:'pill del',on:{click:async()=>{
+          if(adm.armed!==u.id)return ranking(tab,{key:adm.key,armed:u.id});
+          try{await api('/remove',{id:u.id},{'x-eitango-admin':encodeURIComponent(adm.key)});ranking(tab,{key:adm.key})}
+          catch(e){ranking(tab,{msg:e.status===401?'先生用の合言葉がちがいます':'消せませんでした。もう一度ためしてください'})}}}},adm.armed===u.id?'もう一度おす':'消す')
+        :h('span',{class:'cnt',text:p+' pt'}))})),
+    online&&NET.admin&&!adm.key?(adm.ask?
+      h('form',{class:'newu',on:{submit:e=>{e.preventDefault();if(keyInp.value)ranking(tab,{key:keyInp.value})}}},keyInp,h('button',{class:'go alt',type:'submit'},'名前を消すモードにする')):
+      h('button',{class:'plain',on:{click:()=>ranking(tab,{ask:true})}},'先生メニュー')):null
   );
+}
+/* 合言葉（サーバーに設定されているときだけ） */
+async function gate(err){
+  if(CODE&&!err){try{await api('/join',{code:CODE});return boot()}catch(e){if(e.status!==401){NET.on=false;return boot()}}}
+  const inp=h('input',{id:'joincode',type:'text',autocomplete:'off',autocapitalize:'off','aria-label':'合言葉',placeholder:'合言葉'});
+  show(h('div',{class:'hero'},img('letsgo'),h('h1',null,'英単語の',h('span',{text:'達人'})),h('p',{class:'lead',text:'先生から聞いた 合言葉を入れてね'})),
+    h('form',{class:'newu',on:{submit:async e=>{e.preventDefault();const v=inp.value.trim();if(!v)return inp.focus();
+        try{await api('/join',{code:v});CODE=v;try{localStorage.setItem(KEY+'-code',v)}catch(_){};boot()}
+        catch(x){if(x.status===401)gate(true);else{NET.on=false;boot()}}}}},
+      inp,h('button',{class:'go',type:'submit'},'すすむ'),err?h('p',{class:'lead err',text:'合言葉がちがうみたい。もう一度入れてね'}):null));
 }
 function login(id){
   U=DB.users[id];ST=U.st;let msg=null;
@@ -359,6 +401,7 @@ function stampCard(){
 }
 
 function home(msg){
+  sync();
   const weak=ALL.filter(isWeak);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
@@ -445,6 +488,7 @@ function result(){
   const n=Q.list.length,p=Q.right/n,miss=Q.miss.slice(),ri=Q.ri;
   let bonus=0;
   if(p===1&&n>=N){bonus=PT.perfect;addPts(bonus);Q.gain+=bonus;save()}
+  sync();
   const grew=stageOf(U.pts)>Q.stage0;
   const msg=p===1?'ぜんぶ正解！ すごい！':p>=.7?'いい調子！':p>=.4?'ナイスチャレンジ！':'だいじょうぶ、もう一回やってみよう！';
   show(
@@ -458,7 +502,14 @@ function result(){
     miss.length?h('div',{class:'miss'},miss.map(it=>h('div',null,h('span',{text:(it.tag?it.tag+'：':'')+it.q}),h('span',{text:it.a[0]})))):null
   );
 }
-{const ids=Object.keys(DB.users);ids.length===1?login(ids[0]):users()}
+function boot(){const ids=Object.keys(DB.users);ids.length===1?login(ids[0]):users()}
+(async()=>{
+  show(h('div',{class:'hero'},img('letsgo'),h('h1',null,'英単語の',h('span',{text:'達人'}))));
+  try{if(location.protocol.startsWith('http')){
+    const p=await Promise.race([api('/ping'),new Promise((_,no)=>setTimeout(no,4000))]);
+    if(p&&p.ok===true)NET={on:true,needCode:!!p.needCode,admin:!!p.admin}}}catch(e){}
+  NET.on&&NET.needCode?gate():boot();
+})();
 </script>
 </body>
 </html>

@@ -16,6 +16,7 @@
   --bg:#ffffff; --soft:#fff3f1; --line:#f1d8d5;
   --fg:#2c1c1e; --muted:#806c6f;
   --red:#e8262b; --red-deep:#c2151b;
+  --gold:#f2a900; --gold-deep:#8a5a00; --gold-bg:#fff4d6;
   --ok:#12894e; --ok-bg:#e8f8ef; --ng:#cf2f35; --ng-bg:#fdecec;
   --jp:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
   --en:"UD デジタル 教科書体 NK-R","UD Digi Kyokasho NK-R","UD デジタル 教科書体 N-R","UD Digi Kyokasho N-R","Klee One","Hiragino Maru Gothic ProN",sans-serif;
@@ -89,7 +90,31 @@ h1 span{color:var(--red)}
   .pop{animation:pop .3s ease-out}
   @keyframes pop{0%{transform:scale(.8)}70%{transform:scale(1.08)}}
 }
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top b{font-size:1.1rem;min-width:0;overflow-wrap:anywhere}
+.pill{background:var(--soft);border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:700;color:var(--muted);flex:none}
+.grow{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--soft);border-radius:20px;padding:10px 16px 14px;text-align:center}
+.grow .maru.max{filter:drop-shadow(0 0 10px var(--gold))}
+.grow .name{font-weight:900;font-size:1.1rem}
+.grow .name i{font-style:normal;color:var(--gold-deep);margin-right:4px}
+.pts{font-weight:900;color:var(--red);font-size:1.6rem;font-variant-numeric:tabular-nums;line-height:1.2}
+.pts small{font-size:.9rem}
+.grow .bar{width:100%;background:var(--bg)}
+.grow .nextp{font-size:.85rem;color:var(--muted)}
+.card2{border:2px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.card2 .hd{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700;color:var(--muted)}
+.stamps{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.stamps span{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:.7rem;color:var(--line);font-weight:900}
+.stamps span.on{border:2px solid var(--red);background:var(--red);color:#fff}
+.toast{background:var(--gold-bg);color:var(--gold-deep);border-radius:16px;padding:10px 14px;font-weight:900;text-align:center}
+.users .row{grid-template-columns:auto 1fr auto}
+.users .row img{width:48px;height:48px}
+.users .row.del{border-color:var(--ng);background:var(--ng-bg)}
+.newu{display:flex;flex-direction:column;gap:8px}
+.newu input{width:100%;font-family:var(--jp);font-size:1.2rem;text-align:center;padding:12px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--fg)}
+.gain{color:var(--gold-deep);font-weight:900;font-size:1.3rem}
 </style>
+
 
 <div class="wrap" id="app"></div>
 
@@ -222,11 +247,17 @@ D.forEach((r,ri)=>{r.secs=r.s.map(([name,type,data],si)=>{
   return{name,items};
 })});
 
-/* ---- 記録（この端末のブラウザ内だけ） ---- */
-const KEY='eimei-tango-v1';let ST={};
-try{ST=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){ST={}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}};
+/* ---- 記録（この端末のブラウザ内だけ。生徒ごとに分けて保存） ---- */
+const KEY='eimei-tango-v2';let DB={users:{}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.users)DB=d}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+let U=null,ST={};
 const isOk=it=>ST[it.id]===1, isWeak=it=>ST[it.id]===2;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx] */
+const STAGES=[[0,'ねむねむEIMEI丸','sleep',100],[100,'ひらめきEIMEI丸','think',120],[300,'メラメラEIMEI丸','fire',140],[700,'えがおのEIMEI丸','happy',160],[1500,'達人EIMEI丸','happy',184]];
+const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
+const PT={choice:10,write:15,stamp:20,card:100,perfect:30};
 
 /* ---- 判定 ---- */
 const norm=s=>s.trim().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').replace(/[.?!。]+$/,'');
@@ -250,13 +281,61 @@ const N=10;
 let MODE='choice';
 try{MODE=localStorage.getItem(KEY+'-mode')||'choice'}catch(e){}
 
-function home(){
+/* ---- だれがやる？（ログイン） ---- */
+function users(delMode,armed){
+  const list=Object.entries(DB.users).sort((a,b)=>b[1].pts-a[1].pts);
+  const inp=h('input',{id:'nickname',type:'text',maxlength:'10',autocomplete:'off','aria-label':'ニックネーム',placeholder:'ニックネーム（10文字まで）'});
+  show(
+    h('div',{class:'hero'},img('happy'),h('h1',null,'英単語の',h('span',{text:'達人'})),
+      h('p',{class:'lead',text:list.length?(delMode?'消したいなまえをおしてね':'だれがやる？'):'はじめに ニックネームを作ろう'})),
+    list.length?h('div',{class:'list users'},list.map(([id,u])=>h('button',{class:'row'+(armed===id?' del':''),on:{click:()=>{
+        if(!delMode)return login(id);
+        if(armed!==id)return users(true,id);
+        delete DB.users[id];save();users(false)}}},
+      img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:armed===id?'もう一度おすと消えます':u.name}),h('span',{class:'cnt',text:u.pts+' pt'})))):null,
+    delMode?h('button',{class:'plain',on:{click:()=>users(false)}},'やめる'):
+    h('form',{class:'newu',on:{submit:e=>{e.preventDefault();const name=inp.value.trim();if(!name)return inp.focus();
+        const id='u'+Date.now().toString(36);DB.users[id]={name,pts:0,days:[],n:0,st:{}};save();login(id)}}},
+      inp,h('button',{class:'go',type:'submit'},list.length?'あたらしく はじめる':'はじめる'),
+      h('p',{class:'lead',text:'本名ではなく ニックネームで入れてね'})),
+    !delMode&&list.length?h('button',{class:'plain',on:{click:()=>users(true)}},'なまえを消す'):null
+  );
+}
+function login(id){
+  U=DB.users[id];ST=U.st;let msg=null;
+  if(U.days[U.days.length-1]!==today()){
+    U.days.push(today());let g=PT.stamp;
+    if(U.days.length%10===0)g+=PT.card;
+    U.pts+=g;save();
+    msg=U.days.length%10===0?`スタンプカード達成！ ボーナスで +${g}pt`:`きょうのスタンプ ゲット！ +${g}pt`;
+  }
+  home(msg);
+}
+
+function growPanel(){
+  const si=stageOf(U.pts),s=STAGES[si],nx=STAGES[si+1];
+  return h('div',{class:'grow'},
+    h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(nx?'':' max'),style:`width:${s[3]}px;height:${s[3]}px`}),
+    h('div',{class:'name'},h('i',{text:'Lv.'+(si+1)}),s[1]),
+    h('div',{class:'pts'},String(U.pts),h('small',{text:' pt'})),
+    nx?h('span',{class:'bar'},h('i',{style:`width:${(U.pts-s[0])/(nx[0]-s[0])*100}%`})):null,
+    h('div',{class:'nextp',text:nx?`あと ${nx[0]-U.pts}pt で「${nx[1]}」に成長！`:'最高レベル！ このままポイントをためよう'}));
+}
+function stampCard(){
+  const t=U.days.length,f=t?((t-1)%10)+1:0;
+  return h('div',{class:'card2'},
+    h('div',{class:'hd'},h('span',{text:'ログインスタンプ（1日1こ）'}),h('span',{text:`ぜんぶで ${t}こ`})),
+    h('div',{class:'stamps'},Array.from({length:10},(_,i)=>h('span',{class:i<f?'on':'',text:i<f?'E':String(i+1)}))));
+}
+
+function home(msg){
   const weak=ALL.filter(isWeak);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
-    h('div',{class:'hero'},img('happy'),h('h1',null,'英単語の',h('span',{text:'達人'})),
-      h('p',{class:'lead',text:'回をえらぶと 10問 はじまるよ'})),
-    h('div',{class:'mode',role:'group','aria-label':'こたえ方'},modeBtn('choice','えらんで答える'),modeBtn('write','書いて答える')),
+    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('button',{class:'pill',on:{click:()=>users()}},'ひとをかえる')),
+    msg?h('div',{class:'toast pop',text:msg}):null,
+    growPanel(),stampCard(),
+    h('div',{class:'mode',role:'group','aria-label':'こたえ方'},modeBtn('choice',`えらんで答える +${PT.choice}pt`),modeBtn('write',`書いて答える +${PT.write}pt`)),
     weak.length?h('button',{class:'weak',on:{click:()=>start(shuffle(weak).slice(0,N),null)}},img('fire'),h('span',{text:'まちがえた問題をもう一度'}),h('i',{text:weak.length+'問'})):null,
     h('div',{class:'list'},D.map((r,ri)=>{
       const its=items(ri),ok=its.filter(isOk).length;
@@ -272,7 +351,7 @@ const items=ri=>D[ri].secs.flatMap(s=>s.items);
 function pick(ri){const its=items(ri),todo=its.filter(it=>!isOk(it));return todo.length?todo.slice(0,N):shuffle(its).slice(0,N)}
 
 let Q=null;
-function start(list,ri){Q={list,ri,i:0,right:0,miss:[]};ask()}
+function start(list,ri){Q={list,ri,i:0,right:0,miss:[],gain:0,stage0:stageOf(U.pts)};ask()}
 
 function prompt(it){
   const kids=[];
@@ -302,10 +381,11 @@ function ask(){
   const next=h('button',{class:'go',hidden:true,on:{click:()=>{Q.i++;Q.i<Q.list.length?ask():result()}}},Q.i+1<Q.list.length?'つぎへ':'結果を見る');
   function finish(ok,note){
     if(answered)return;answered=true;
-    ST[it.id]=ok?1:2;save();
+    const g=ok?PT[MODE]:0;
+    ST[it.id]=ok?1:2;U.n++;U.pts+=g;Q.gain+=g;save();
     if(skip)skip.hidden=true;
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
-    fb.replaceChildren(img(ok?'happy':'think','maru pop'),h('div',null,ok?'せいかい！':'おしい！ 正解は',
+    fb.replaceChildren(img(ok?'happy':'think','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
       ok?null:h('span',{class:'en',text:it.a.join(' / ')}),note&&h('small',{text:note})));
     if(ok){Q.right++;setTimeout(()=>next.click(),800)}
     else{Q.miss.push(it);next.hidden=false;next.focus()}
@@ -325,7 +405,7 @@ function ask(){
     setTimeout(()=>inp.focus(),50);
   }
   show(
-    h('div',{class:'qhead'},h('button',{class:'x','aria-label':'やめる',on:{click:home}},'×'),
+    h('div',{class:'qhead'},h('button',{class:'x','aria-label':'やめる',on:{click:()=>home()}},'×'),
       h('span',{class:'bar'},h('i',{style:`width:${Q.i/Q.list.length*100}%`})),h('span',{class:'num',text:`${Q.i+1} / ${Q.list.length}`})),
     h('div',{class:'card'},prompt(it)),area,fb,next,skip
   );
@@ -333,16 +413,22 @@ function ask(){
 
 function result(){
   const n=Q.list.length,p=Q.right/n,miss=Q.miss.slice(),ri=Q.ri;
-  const [face,msg]=p===1?['happy','ぜんぶ正解！ すごい！']:p>=.7?['happy','いい調子！']:p>=.4?['think','ナイスチャレンジ！']:['fire','だいじょうぶ、もう一回やってみよう！'];
+  let bonus=0;
+  if(p===1&&n>=N){bonus=PT.perfect;U.pts+=bonus;Q.gain+=bonus;save()}
+  const grew=stageOf(U.pts)>Q.stage0;
+  const msg=p===1?'ぜんぶ正解！ すごい！':p>=.7?'いい調子！':p>=.4?'ナイスチャレンジ！':'だいじょうぶ、もう一回やってみよう！';
   show(
-    h('div',{class:'result'},img(face,'maru pop'),h('div',{class:'score'},`${n}問中 `,h('b',{text:String(Q.right)}),' 問 せいかい'),h('p',{class:'lead',text:msg})),
+    h('div',{class:'result'},h('div',{class:'score'},`${n}問中 `,h('b',{text:String(Q.right)}),' 問 せいかい'),
+      h('div',{class:'gain',text:`+${Q.gain}pt ゲット！`+(bonus?`（全問正解ボーナス +${bonus}）`:'')}),h('p',{class:'lead',text:msg})),
+    grew?h('div',{class:'toast pop',text:'EIMEI丸が成長した！'}):null,
+    growPanel(),
     miss.length?h('button',{class:'go',on:{click:()=>start(shuffle(miss),ri)}},'まちがえた問題をもう一度'):null,
     ri!=null?h('button',{class:miss.length?'plain':'go',on:{click:()=>start(pick(ri),ri)}},'つぎの10問へ'):null,
-    h('button',{class:'plain',on:{click:home}},'ホームにもどる'),
+    h('button',{class:'plain',on:{click:()=>home()}},'ホームにもどる'),
     miss.length?h('div',{class:'miss'},miss.map(it=>h('div',null,h('span',{text:(it.tag?it.tag+'：':'')+it.q}),h('span',{text:it.a[0]})))):null
   );
 }
-home();
+{const ids=Object.keys(DB.users);ids.length===1?login(ids[0]):users()}
 </script>
 </body>
 </html>

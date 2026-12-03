@@ -107,6 +107,15 @@ h1 span{color:var(--red)}
 .stamps{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
 .stamps span{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:.7rem;color:var(--line);font-weight:900}
 .stamps span.on{border:2px solid var(--red);background:var(--red);color:#fff}
+.pills{display:flex;gap:6px;flex:none}
+.go.alt{background:var(--bg);color:var(--red);border:2px solid var(--red)}
+.qhead h1{font-size:1.4rem}
+.rank .row{grid-template-columns:3em auto 1fr auto}
+.rank .row img{width:52px;height:52px}
+.rank .row.me{border-color:var(--red);background:var(--soft)}
+.rank .no{color:var(--muted)}
+.rank .no.top{color:var(--gold-deep);font-size:1.2rem}
+.rank .cnt{font-size:1rem;font-weight:900;color:var(--fg)}
 .toast{background:var(--gold-bg);color:var(--gold-deep);border-radius:16px;padding:10px 14px;font-weight:900;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 .toast .maru{width:72px;height:72px;flex:none}
 .users .row{grid-template-columns:auto 1fr auto}
@@ -259,6 +268,10 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+
 /* 成長段階: [必要ポイント, 名前, 画像, 大きさpx] */
 const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',150],[300,'ダッシュEIMEI丸','letsgo',170],[700,'メラメラEIMEI丸','ganbaru',190],[1500,'達人EIMEI丸','iine',210]];
 const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
+/* 今週のポイント（月曜はじまり） */
+const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const wkPts=u=>u.wk&&u.wk.id===weekId()?u.wk.pts:0;
+function addPts(g){U.pts+=g;if(!U.wk||U.wk.id!==weekId())U.wk={id:weekId(),pts:0};U.wk.pts+=g}
 const PT={choice:10,write:15,stamp:20,card:100,perfect:30};
 
 /* ---- 判定 ---- */
@@ -285,7 +298,7 @@ try{MODE=localStorage.getItem(KEY+'-mode')||'choice'}catch(e){}
 
 /* ---- だれがやる？（ログイン） ---- */
 function users(delMode,armed){
-  const list=Object.entries(DB.users).sort((a,b)=>b[1].pts-a[1].pts);
+  const list=Object.entries(DB.users).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ja'));
   const inp=h('input',{id:'nickname',type:'text',maxlength:'10',autocomplete:'off','aria-label':'ニックネーム',placeholder:'ニックネーム（10文字まで）'});
   show(
     h('div',{class:'hero'},img('letsgo'),h('img',{src:IMG.banner,alt:'EIMEI丸（エイメイまる）',class:'banner'}),h('h1',null,'英単語の',h('span',{text:'達人'})),
@@ -300,7 +313,22 @@ function users(delMode,armed){
         const id='u'+Date.now().toString(36);DB.users[id]={name,pts:0,days:[],n:0,st:{}};save();login(id)}}},
       inp,h('button',{class:'go',type:'submit'},list.length?'あたらしく はじめる':'はじめる'),
       h('p',{class:'lead',text:'本名ではなく ニックネームで入れてね'})),
+    !delMode&&list.length>1?h('button',{class:'go alt',on:{click:()=>ranking()}},'ランキングを見る'):null,
     !delMode&&list.length?h('button',{class:'plain',on:{click:()=>users(true)}},'なまえを消す'):null
+  );
+}
+function ranking(tab){
+  tab=tab||'wk';const get=tab==='wk'?wkPts:u=>u.pts;
+  const list=Object.values(DB.users).sort((a,b)=>get(b)-get(a));
+  const tabBtn=(v,t)=>h('button',{'aria-pressed':String(tab===v),on:{click:()=>ranking(v)}},t);
+  let rank=0,prev=null;
+  show(
+    h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>U?home():users()}},'←'),h('h1',{text:'ランキング'})),
+    h('div',{class:'mode',role:'group','aria-label':'期間'},tabBtn('wk','今週'),tabBtn('all','ぜんぶ')),
+    h('p',{class:'lead',text:tab==='wk'?'月曜日から日曜日までにためたポイント':'いままでにためたポイント'}),
+    h('div',{class:'list rank'},list.map((u,i)=>{const p=get(u);if(p!==prev){rank=i+1;prev=p}
+      return h('div',{class:'row'+(u===U?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
+        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:u.name}),h('span',{class:'cnt',text:p+' pt'}))}))
   );
 }
 function login(id){
@@ -308,7 +336,7 @@ function login(id){
   if(U.days[U.days.length-1]!==today()){
     U.days.push(today());let g=PT.stamp;
     if(U.days.length%10===0)g+=PT.card;
-    U.pts+=g;save();
+    addPts(g);save();
     msg=U.days.length%10===0?`スタンプカード達成！ ボーナスで +${g}pt`:`きょうのスタンプ ゲット！ +${g}pt`;
   }
   home(msg);
@@ -334,7 +362,7 @@ function home(msg){
   const weak=ALL.filter(isWeak);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
-    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('button',{class:'pill',on:{click:()=>users()}},'ひとをかえる')),
+    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('span',{class:'pills'},h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
     growPanel(),stampCard(),
     h('div',{class:'mode',role:'group','aria-label':'こたえ方'},modeBtn('choice',`えらんで答える +${PT.choice}pt`),modeBtn('write',`書いて答える +${PT.write}pt`)),
@@ -384,7 +412,7 @@ function ask(){
   function finish(ok,note){
     if(answered)return;answered=true;
     const g=ok?PT[MODE]:0;
-    ST[it.id]=ok?1:2;U.n++;U.pts+=g;Q.gain+=g;save();
+    ST[it.id]=ok?1:2;U.n++;addPts(g);Q.gain+=g;save();
     if(skip)skip.hidden=true;
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
     fb.replaceChildren(img(ok?'ok':'ganbaru','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
@@ -416,7 +444,7 @@ function ask(){
 function result(){
   const n=Q.list.length,p=Q.right/n,miss=Q.miss.slice(),ri=Q.ri;
   let bonus=0;
-  if(p===1&&n>=N){bonus=PT.perfect;U.pts+=bonus;Q.gain+=bonus;save()}
+  if(p===1&&n>=N){bonus=PT.perfect;addPts(bonus);Q.gain+=bonus;save()}
   const grew=stageOf(U.pts)>Q.stage0;
   const msg=p===1?'ぜんぶ正解！ すごい！':p>=.7?'いい調子！':p>=.4?'ナイスチャレンジ！':'だいじょうぶ、もう一回やってみよう！';
   show(

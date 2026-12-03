@@ -118,6 +118,8 @@ h1 span{color:var(--red)}
 .rank .cnt{font-size:1rem;font-weight:900;color:var(--fg)}
 .lead.err{color:var(--ng);font-weight:700}
 .pill.del{background:var(--ng-bg);color:var(--ng)}
+.top{flex-wrap:wrap}
+.spk{display:block;margin-top:4px;background:var(--bg);border:2px solid currentColor;border-radius:999px;padding:4px 14px;font-size:.9rem;font-weight:900}
 .toast{background:var(--gold-bg);color:var(--gold-deep);border-radius:16px;padding:10px 14px;font-weight:900;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 .toast .maru{width:72px;height:72px;flex:none}
 .users .row{grid-template-columns:auto 1fr auto}
@@ -299,6 +301,24 @@ function judge(it,input){
   return{ok:it.a.some(x=>x.toLowerCase()===v.toLowerCase())};
 }
 
+/* ---- 発音（端末の英語読み上げ音声。アメリカ英語のいちばん自然な声を選ぶ） ---- */
+const TTS='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
+let SND=true;try{SND=localStorage.getItem(KEY+'-snd')!=='off'}catch(e){}
+let VOICE=null;
+function pickVoice(){
+  const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));if(!vs.length)return;
+  const score=v=>(/en[-_]US/i.test(v.lang)?10:0)+(/natural|neural|premium|enhanced/i.test(v.name)?6:0)+(/samantha|ava|allison|google us english|aria|jenny/i.test(v.name)?4:0);
+  VOICE=vs.sort((a,b)=>score(b)-score(a))[0]}
+if(TTS){try{pickVoice();speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function speak(text){
+  if(!TTS||!SND)return Promise.resolve();
+  const said=new Promise(res=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';if(VOICE)u.voice=VOICE;u.rate=.9;
+    u.onend=u.onerror=()=>res();speechSynthesis.speak(u)}catch(e){res()}});
+  return Promise.race([said,wait(1500+text.length*70)])}
+/* 読み上げる英語：文の問題は答えを入れた全文、それ以外は答えの語句 */
+const sayText=it=>it.sen?it.sen.replace(/\{(\d)\}/g,(_,k)=>it.parts[+k][1].split('/')[0]).replace(/ — /g,' ... '):it.ctx?it.ctx.replace('__',it.a[0]):it.a[0];
+
 /* ---- 画面 ---- */
 const app=document.getElementById('app');
 const h=(tag,attrs,...kids)=>{const e=document.createElement(tag);
@@ -405,7 +425,7 @@ function home(msg){
   const weak=ALL.filter(isWeak);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
-    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('span',{class:'pills'},h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
+    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
     growPanel(),stampCard(),
     h('div',{class:'mode',role:'group','aria-label':'こたえ方'},modeBtn('choice',`えらんで答える +${PT.choice}pt`),modeBtn('write',`書いて答える +${PT.write}pt`)),
@@ -459,8 +479,10 @@ function ask(){
     if(skip)skip.hidden=true;
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
     fb.replaceChildren(img(ok?'ok':'ganbaru','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
-      ok?null:h('span',{class:'en',text:it.a.join(' / ')}),note&&h('small',{text:note})));
-    if(ok){Q.right++;setTimeout(()=>next.click(),800)}
+      h('span',{class:'en',text:ok?it.a[0]:it.a.join(' / ')}),note&&h('small',{text:note}),
+      TTS&&SND?h('button',{class:'spk',type:'button',on:{click:()=>speak(sayText(it))}},'▶ 発音をきく'):null));
+    const said=speak(sayText(it));
+    if(ok){Q.right++;Promise.all([said,wait(800)]).then(()=>{if(app.contains(next))next.click()})}
     else{Q.miss.push(it);next.hidden=false;next.focus()}
   }
   if(MODE==='choice'){

@@ -63,6 +63,7 @@ h1 span{color:var(--red)}
 .sen .tg{font-family:var(--jp);color:var(--red);font-weight:900;border-bottom:3px solid var(--red);padding:0 2px;white-space:nowrap}
 .ja,.hint{font-size:.9rem;color:var(--muted)}
 .choices{display:flex;flex-direction:column;gap:10px}
+.choices.grid{display:grid;grid-template-columns:1fr 1fr}
 .choices button{font-family:var(--en);font-size:1.4rem;padding:14px 10px;border-radius:16px;border:2px solid var(--line);background:var(--bg);overflow-wrap:anywhere}
 .choices button.right{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
 .choices button.wrong{border-color:var(--ng);background:var(--ng-bg);color:var(--ng)}
@@ -253,7 +254,7 @@ D.forEach((r,ri)=>{r.secs=r.s.map(([name,type,data],si)=>{
   const add=o=>{o.id=ri+'-'+si+'-'+items.length;o.r=ri;o.si=si;items.push(o);ALL.push(o)};
   if(type==='v')data.forEach(([jp,base,forms,lead])=>{
     add({q:jp,a:base.split('/'),lead});
-    if(forms)forms.split(',').forEach(f=>{const[l,x]=f.split(':');add({q:jp+'（'+base.split('/')[0]+'）',tag:l,a:x.split('/')})});
+    if(forms)forms.split(',').forEach(f=>{const[l,x]=f.split(':');add({q:jp+'（'+base.split('/')[0]+'）',jp,base:base.split('/')[0],tag:l,a:x.split('/')})});
   });
   if(type==='w')data.split(',').forEach(e=>{const[jp,x]=e.split(':');const a=x.split('/');add({q:jp,a,cs:/^[A-Z]/.test(a[0])})});
   if(type==='p')data.forEach(([jp,ctx,x,lead])=>add({q:jp,ctx,a:x.split('/'),lead}));
@@ -267,7 +268,9 @@ const KEY='eimei-tango-v2';let DB={users:{}};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.users)DB=d}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
 let U=null,ST={};
-const isOk=it=>ST[it.id]===1, isWeak=it=>ST[it.id]===2;
+/* 記録: 1=ふつうでクリア 2=まちがえた 3=むずかしいでクリア */
+const isOk=it=>ST[it.id]===1||ST[it.id]===3, isWeak=it=>ST[it.id]===2;
+const done=it=>MODE==='write'?ST[it.id]===3:isOk(it);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 /* 成長段階: [必要ポイント, 名前, 画像, 大きさpx] */
 const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',150],[300,'ダッシュEIMEI丸','letsgo',170],[700,'メラメラEIMEI丸','ganbaru',190],[1500,'達人EIMEI丸','iine',210]];
@@ -276,7 +279,7 @@ const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
 const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const wkPts=u=>u.wk&&u.wk.id===weekId()?u.wk.pts:0;
 function addPts(g){U.pts+=g;if(!U.wk||U.wk.id!==weekId())U.wk={id:weekId(),pts:0};U.wk.pts+=g}
-const PT={choice:10,write:15,stamp:20,card:100,perfect:30};
+const PT={choice:10,write:20,stamp:20,card:100,perfect:30};
 
 /* ---- サーバー連携（塾のサーバーで開いたときだけ。つながらなければ端末内だけで動く） ---- */
 const API='/api/eitango';let NET={on:false,needCode:false,admin:false};
@@ -428,10 +431,10 @@ function home(msg){
     h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
     growPanel(),stampCard(),
-    h('div',{class:'mode',role:'group','aria-label':'こたえ方'},modeBtn('choice',`えらんで答える +${PT.choice}pt`),modeBtn('write',`書いて答える +${PT.write}pt`)),
+    h('div',{class:'mode',role:'group','aria-label':'むずかしさ'},modeBtn('choice',`ふつう（4択） +${PT.choice}pt`),modeBtn('write',`むずかしい（書く） +${PT.write}pt`)),
     weak.length?h('button',{class:'weak',on:{click:()=>start(shuffle(weak).slice(0,N),null)}},img('ganbaru'),h('span',{text:'まちがえた問題をもう一度'}),h('i',{text:weak.length+'問'})):null,
     h('div',{class:'list'},D.map((r,ri)=>{
-      const its=items(ri),ok=its.filter(isOk).length;
+      const its=items(ri),ok=its.filter(done).length;
       return h('button',{class:'row',on:{click:()=>start(pick(ri),ri)}},
         h('span',{class:'no',text:`第${ri+1}回`}),h('span',{class:'ttl',text:r.t}),
         h('span',{class:'cnt',text:`${ok} / ${its.length}`}),
@@ -440,8 +443,27 @@ function home(msg){
   );
 }
 const items=ri=>D[ri].secs.flatMap(s=>s.items);
-/* まだクリアしていない問題を本の順に10問。全部クリア済みならランダムに10問。 */
-function pick(ri){const its=items(ri),todo=its.filter(it=>!isOk(it));return todo.length?todo.slice(0,N):shuffle(its).slice(0,N)}
+/* まだクリアしていない問題から10問。ふつうは本の順、むずかしいはバラバラの順。全部クリア済みならランダムに10問。 */
+function pick(ri){const its=items(ri),todo=its.filter(it=>!done(it));
+  if(!todo.length)return shuffle(its).slice(0,N);
+  return (MODE==='write'?shuffle(todo):todo).slice(0,N)}
+
+/* 4択のまちがい3つ。変化形の問題は、同じ単語のほかの形やよくあるまちがいを出す */
+function wrongChoices(it){
+  const uniq=a=>[...new Set(a)].filter(x=>x&&!it.a.includes(x));
+  let c=[];
+  if(it.base){
+    const b=it.base,last=b.slice(-1),noE=b.replace(/e$/,''),sib=D[it.r].secs[it.si].items.filter(x=>x.base===b).map(x=>x.a[0]);
+    const made={'過去形':[b,/e$/.test(b)?b+'d':b+'ed',...sib,b+'ing'],'過去分詞形':[b,/e$/.test(b)?b+'d':b+'ed',...sib,b+'ing'],
+      '三単現形':[b,b+'s',b+'es',...sib],'ing形':[b+'ing',noE+'ing',/[aeiouy]$/.test(b)?b+'s':b+last+'ing',...sib,b],
+      '比較級':[b+'er','more '+b,b.replace(/y$/,'i')+'er',b+last+'er',b+'est'],'最上級':[b+'est','most '+b,...sib,b]}[it.tag]||[];
+    c=shuffle(uniq(made)).slice(0,3);
+  }
+  const wc=it.a[0].split(' ').length,sec=D[it.r].secs[it.si].items.map(x=>x.a[0]),all=items(it.r).map(x=>x.a[0]);
+  for(const pool of [sec.filter(x=>x.split(' ').length===wc),all.filter(x=>x.split(' ').length===wc),all]){
+    if(c.length>=3)break;c=uniq([...c,...shuffle(pool)]).slice(0,3)}
+  return c;
+}
 
 let Q=null;
 function start(list,ri){Q={list,ri,i:0,right:0,miss:[],gain:0,stage0:stageOf(U.pts)};ask()}
@@ -456,7 +478,7 @@ function prompt(it){
       else sen.append(it.parts[+m[1]][1].split('/')[0])});
     kids.push(sen,h('div',{class:'ja',text:it.ja}));
   }else{
-    kids.push(h('div',{class:'q',text:it.q}));
+    kids.push(h('div',{class:'q',text:MODE==='write'&&it.jp?it.jp:it.q}));
     if(it.ctx)kids.push(h('div',{class:'ctx',text:it.ctx.replace('__','＿＿＿')}));
   }
   if(MODE==='write'){
@@ -475,7 +497,7 @@ function ask(){
   function finish(ok,note){
     if(answered)return;answered=true;
     const g=ok?PT[MODE]:0;
-    ST[it.id]=ok?1:2;U.n++;addPts(g);Q.gain+=g;save();
+    ST[it.id]=ok?(MODE==='write'||ST[it.id]===3?3:1):2;U.n++;addPts(g);Q.gain+=g;save();
     if(skip)skip.hidden=true;
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
     fb.replaceChildren(img(ok?'ok':'ganbaru','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
@@ -486,10 +508,8 @@ function ask(){
     else{Q.miss.push(it);next.hidden=false;next.focus()}
   }
   if(MODE==='choice'){
-    const pool=[...new Set(D[it.r].secs[it.si].items.concat(items(it.r)).map(x=>x.a[0]))].filter(x=>!it.a.includes(x));
-    const same=pool.filter(x=>x.split(' ').length===it.a[0].split(' ').length);
-    const opts=shuffle([it.a[0],...shuffle(same.length>=2?same:pool).slice(0,2)]);
-    area=h('div',{class:'choices'},opts.map(o=>h('button',{on:{click:e=>{if(answered)return;const ok=o===it.a[0];
+    const opts=shuffle([it.a[0],...wrongChoices(it)]);
+    area=h('div',{class:'choices'+(opts.every(o=>o.length<=11)?' grid':'')},opts.map(o=>h('button',{on:{click:e=>{if(answered)return;const ok=o===it.a[0];
       area.querySelectorAll('button').forEach(b=>{if(b.textContent===it.a[0])b.classList.add('right')});
       if(!ok)e.currentTarget.classList.add('wrong');finish(ok)}}},o)));
   }else{

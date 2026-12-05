@@ -121,6 +121,30 @@ h1 span{color:var(--red)}
 .pill.del{background:var(--ng-bg);color:var(--ng)}
 .top{flex-wrap:wrap}
 .spk{display:block;margin-top:4px;background:var(--bg);border:2px solid currentColor;border-radius:999px;padding:4px 14px;font-size:.9rem;font-weight:900}
+.ico{display:inline-grid;place-items:center;width:1.5em;height:1.5em;flex:none;vertical-align:-.35em}
+.ico svg{width:100%;height:100%}
+.top b .ico{color:var(--gold);margin-right:4px}
+.grow.gold{background:var(--gold-bg);box-shadow:inset 0 0 0 4px var(--gold)}
+.miles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.miles>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:56px;border-radius:12px;border:2px dashed var(--line);color:var(--muted);font-size:.8rem}
+.miles>span.on{border:2px solid var(--red);background:var(--red);color:#fff}
+.plain.slim{padding:4px;font-size:.9rem}
+.items .row{grid-template-columns:auto 1fr auto}
+.items .row .ico{width:2.2em;height:2.2em;color:var(--red)}
+.items .row.lock{border-style:dashed}
+.items .row.lock .ico,.items .row.lock .ttl{color:var(--muted)}
+.items .ttl small{display:block;font-size:.8rem;font-weight:500;color:var(--muted)}
+.items .cnt.own{color:var(--ok);font-weight:900}
+.pill.on{background:var(--red);color:#fff}
+.hintb{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--gold-deep)}
+.hint.center{text-align:center}
+.choices button.out{opacity:.3;text-decoration:line-through}
+.parade{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.parade .maru{width:84px;height:84px}
+.stats div{display:flex;justify-content:space-between;align-items:baseline}
+.stats b{font-size:1.3rem;color:var(--red);font-variant-numeric:tabular-nums}
+.endmsg{font-weight:900;font-size:1.15rem;text-align:center;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:no-preference){.parade .maru{animation:hop 1.2s ease-in-out infinite}@keyframes hop{50%{transform:translateY(-8px)}}}
 .toast{background:var(--gold-bg);color:var(--gold-deep);border-radius:16px;padding:10px 14px;font-weight:900;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 .toast .maru{width:72px;height:72px;flex:none}
 .users .row{grid-template-columns:auto 1fr auto}
@@ -279,7 +303,22 @@ const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
 const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const wkPts=u=>u.wk&&u.wk.id===weekId()?u.wk.pts:0;
 function addPts(g){U.pts+=g;if(!U.wk||U.wk.id!==weekId())U.wk={id:weekId(),pts:0};U.wk.pts+=g}
-const PT={choice:10,write:20,stamp:20,card:100,perfect:30};
+const PT={choice:10,write:20,stamp:20,perfect:30};
+/* ログイン日数でもらえるアイテム。toggle のあるものは つける／はずす を選べる */
+const ITEMS=[
+  {k:'hint',day:3,name:'ヒントめがね',desc:'10問のうち1回、ヒントがもらえる'},
+  {k:'power',day:5,name:'パワーはちまき',desc:'正解するたびに さらに +2pt'},
+  {k:'ticket',day:10,name:'2倍チケット',desc:'1日1回、10問のポイントが2倍'},
+  {k:'frame',day:30,name:'ゴールドフレーム',desc:'ホームのEIMEI丸が 金色のわくになる',toggle:true},
+  {k:'crown',day:50,name:'達人のかんむり',desc:'名前に かんむりがつく',toggle:true}];
+const ICON={hint:'<circle cx="7" cy="13" r="4"/><circle cx="17" cy="13" r="4"/><path d="M11 13h2M3 12L4 7M21 12l-1-5"/>',
+  power:'<path d="M3 9c5-3 13-3 18 0v4c-5-3-13-3-18 0z"/><path d="M19 12l3 6M17 12l0 8"/>',
+  ticket:'<path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M9.5 10l5 4M9.5 14l5-4"/>',
+  frame:'<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7.5" y="7.5" width="9" height="9" rx="1"/>',
+  crown:'<path d="M3 18h18l1-10-5 4-5-7-5 7-5-4z"/>'};
+const has=k=>!!U&&U.days.length>=ITEMS.find(x=>x.k===k).day;
+const using=k=>has(k)&&(U.use||{})[k]!==false;
+let X2=false;
 
 /* ---- サーバー連携（塾のサーバーで開いたときだけ。つながらなければ端末内だけで動く） ---- */
 const API='/api/eitango';let NET={on:false,needCode:false,admin:false};
@@ -397,19 +436,46 @@ async function gate(err){
       inp,h('button',{class:'go',type:'submit'},'すすむ'),err?h('p',{class:'lead err',text:'合言葉がちがうみたい。もう一度入れてね'}):null));
 }
 function login(id){
-  U=DB.users[id];ST=U.st;let msg=null;
+  U=DB.users[id];ST=U.st;X2=false;let msg=null;
   if(U.days[U.days.length-1]!==today()){
-    U.days.push(today());let g=PT.stamp;
-    if(U.days.length%10===0)g+=PT.card;
-    addPts(g);save();
-    msg=U.days.length%10===0?`スタンプカード達成！ ボーナスで +${g}pt`:`きょうのスタンプ ゲット！ +${g}pt`;
+    U.days.push(today());addPts(PT.stamp);save();
+    const d=U.days.length,got=ITEMS.find(x=>x.day===d);
+    if(d===50)return ending();
+    msg=got?`ログイン${d}日め！ アイテム「${got.name}」ゲット！`:`きょうのスタンプ ゲット！ +${PT.stamp}pt`;
   }
   home(msg);
+}
+const icon=k=>{const e=h('span',{class:'ico'});e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+ICON[k]+'</svg>';return e};
+
+function itemsScreen(){
+  const d=U.days.length;
+  show(
+    h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>home()}},'←'),h('h1',{text:'アイテム'})),
+    h('p',{class:'lead',text:`ログインした日数でもらえるよ（いま ${d}日）`}),
+    h('div',{class:'list items'},ITEMS.map(it=>{const own=d>=it.day,on=using(it.k);
+      return h('div',{class:'row'+(own?'':' lock')},icon(it.k),
+        h('span',{class:'ttl'},it.name,h('small',{text:it.desc})),
+        !own?h('span',{class:'cnt',text:`あと${it.day-d}日`}):
+        it.toggle?h('button',{class:'pill'+(on?' on':''),'aria-pressed':String(on),on:{click:()=>{U.use=Object.assign({},U.use,{[it.k]:!on});save();itemsScreen()}}},on?'つかい中':'はずし中'):
+        h('span',{class:'cnt own',text:'つかえる'}))})),
+    d>=50?h('button',{class:'go alt',on:{click:ending}},'エンディングをもう一度見る'):null
+  );
+}
+function ending(){
+  show(
+    h('div',{class:'hero'},h('img',{src:IMG.banner,alt:'EIMEI丸（エイメイまる）',class:'banner'}),h('h1',null,'ログイン',h('span',{text:'50日'}),' 達成！'),
+      h('p',{class:'lead',text:U.name+' さん、おめでとう！'})),
+    h('div',{class:'parade'},['iine','arigatou','ok','letsgo','shouchi','ganbaru','suyasuya'].map((k,i)=>h('img',{src:IMG[k],alt:'EIMEI丸',class:'maru',style:`animation-delay:${i*.15}s`}))),
+    h('div',{class:'card2 stats'},[['ログインした日',U.days.length+' 日'],['といた問題',U.n+' 問'],['ためたポイント',U.pts+' pt']].map(([a,b])=>h('div',null,h('span',{text:a}),h('b',{text:b})))),
+    h('p',{class:'endmsg',text:'ここまで つづけたことが いちばんすごい。きみこそ 英単語の達人だ！'}),
+    h('div',{class:'toast'},icon('crown'),h('span',{text:'アイテム「達人のかんむり」ゲット！'})),
+    h('button',{class:'go',on:{click:()=>home()}},'これからも つづける')
+  );
 }
 
 function growPanel(){
   const si=stageOf(U.pts),s=STAGES[si],nx=STAGES[si+1];
-  return h('div',{class:'grow'},
+  return h('div',{class:'grow'+(using('frame')?' gold':'')},
     h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(nx?'':' max'),style:`width:${s[3]}px;height:${s[3]}px`}),
     h('div',{class:'name'},h('i',{text:'Lv.'+(si+1)}),s[1]),
     h('div',{class:'pts'},String(U.pts),h('small',{text:' pt'})),
@@ -417,10 +483,11 @@ function growPanel(){
     h('div',{class:'nextp',text:nx?`あと ${nx[0]-U.pts}pt で「${nx[1]}」に成長！`:'最高レベル！ このままポイントをためよう'}));
 }
 function stampCard(){
-  const t=U.days.length,f=t?((t-1)%10)+1:0;
+  const d=U.days.length,nx=ITEMS.find(x=>x.day>d);
   return h('div',{class:'card2'},
-    h('div',{class:'hd'},h('span',{text:'ログインスタンプ（1日1こ）'}),h('span',{text:`ぜんぶで ${t}こ`})),
-    h('div',{class:'stamps'},Array.from({length:10},(_,i)=>h('span',{class:i<f?'on':'',text:i<f?'E':String(i+1)}))));
+    h('div',{class:'hd'},h('span',{text:`ログイン ${d}日め`}),h('span',{text:nx?`あと${nx.day-d}日で「${nx.name}」`:'アイテム ぜんぶゲット！'})),
+    h('div',{class:'miles'},ITEMS.map(it=>h('span',{class:d>=it.day?'on':''},d>=it.day?icon(it.k):null,h('b',{text:it.day+'日'})))),
+    h('button',{class:'plain slim',on:{click:itemsScreen}},'アイテムを見る'));
 }
 
 function home(msg){
@@ -428,9 +495,11 @@ function home(msg){
   const weak=ALL.filter(isWeak);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
-    h('div',{class:'top'},h('b',{text:U.name+' さん'}),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
+    h('div',{class:'top'},h('b',null,using('crown')?icon('crown'):null,U.name+' さん'),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
     growPanel(),stampCard(),
+    X2?h('div',{class:'toast'},icon('ticket'),h('span',{text:'つぎの10問は ポイント2倍！ 回をえらぼう'})):
+    has('ticket')&&U.tk!==today()?h('button',{class:'go alt',on:{click:()=>{X2=true;home()}}},'2倍チケットをつかう（きょう1回）'):null,
     h('div',{class:'mode',role:'group','aria-label':'むずかしさ'},modeBtn('choice',`ふつう（4択） +${PT.choice}pt`),modeBtn('write',`むずかしい（書く） +${PT.write}pt`)),
     weak.length?h('button',{class:'weak',on:{click:()=>start(shuffle(weak).slice(0,N),null)}},img('ganbaru'),h('span',{text:'まちがえた問題をもう一度'}),h('i',{text:weak.length+'問'})):null,
     h('div',{class:'list'},D.map((r,ri)=>{
@@ -466,7 +535,10 @@ function wrongChoices(it){
 }
 
 let Q=null;
-function start(list,ri){Q={list,ri,i:0,right:0,miss:[],gain:0,stage0:stageOf(U.pts)};ask()}
+function start(list,ri){
+  Q={list,ri,i:0,right:0,miss:[],gain:0,stage0:stageOf(U.pts),x2:X2,hint:has('hint')?1:0};
+  if(X2){X2=false;U.tk=today();save()}
+  ask()}
 
 function prompt(it){
   const kids=[];
@@ -491,14 +563,14 @@ function prompt(it){
 }
 
 function ask(){
-  const it=Q.list[Q.i];let answered=false,area,skip=null;
+  const it=Q.list[Q.i];let answered=false,area,skip=null,hintBtn=null;
   const fb=h('div',{class:'fb',hidden:true});
   const next=h('button',{class:'go',hidden:true,on:{click:()=>{Q.i++;Q.i<Q.list.length?ask():result()}}},Q.i+1<Q.list.length?'つぎへ':'結果を見る');
   function finish(ok,note){
     if(answered)return;answered=true;
-    const g=ok?PT[MODE]:0;
+    const g=ok?(PT[MODE]+(has('power')?2:0))*(Q.x2?2:1):0;
     ST[it.id]=ok?(MODE==='write'||ST[it.id]===3?3:1):2;U.n++;addPts(g);Q.gain+=g;save();
-    if(skip)skip.hidden=true;
+    if(skip)skip.hidden=true;if(hintBtn)hintBtn.hidden=true;
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
     fb.replaceChildren(img(ok?'ok':'ganbaru','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
       h('span',{class:'en',text:ok?it.a[0]:it.a.join(' / ')}),note&&h('small',{text:note}),
@@ -519,17 +591,21 @@ function ask(){
     skip=h('button',{class:'plain',on:{click:()=>{inp.disabled=true;btn.hidden=true;finish(false)}}},'わからない');
     setTimeout(()=>inp.focus(),50);
   }
+  if(Q.hint>0)hintBtn=h('button',{class:'plain hintb',type:'button',on:{click:()=>{
+    if(answered||Q.hint<1)return;Q.hint--;hintBtn.hidden=true;
+    if(MODE==='choice')shuffle([...area.querySelectorAll('button')].filter(b=>b.textContent!==it.a[0])).slice(0,2).forEach(b=>{b.disabled=true;b.classList.add('out')});
+    else area.after(h('div',{class:'hint center',text:`めがねヒント：「${it.a[0][0]}」ではじまる ${it.a[0].replace(/ /g,'').length}文字`}))}}},icon('hint'),'ヒントめがねをつかう（この回で1回）');
   show(
     h('div',{class:'qhead'},h('button',{class:'x','aria-label':'やめる',on:{click:()=>home()}},'×'),
-      h('span',{class:'bar'},h('i',{style:`width:${Q.i/Q.list.length*100}%`})),h('span',{class:'num',text:`${Q.i+1} / ${Q.list.length}`})),
-    h('div',{class:'card'},prompt(it)),area,fb,next,skip
+      h('span',{class:'bar'},h('i',{style:`width:${Q.i/Q.list.length*100}%`})),h('span',{class:'num',text:`${Q.i+1} / ${Q.list.length}`}),Q.x2?h('span',{class:'tag',text:'×2'}):null),
+    h('div',{class:'card'},prompt(it)),area,hintBtn,fb,next,skip
   );
 }
 
 function result(){
   const n=Q.list.length,p=Q.right/n,miss=Q.miss.slice(),ri=Q.ri;
   let bonus=0;
-  if(p===1&&n>=N){bonus=PT.perfect;addPts(bonus);Q.gain+=bonus;save()}
+  if(p===1&&n>=N){bonus=PT.perfect*(Q.x2?2:1);addPts(bonus);Q.gain+=bonus;save()}
   sync();
   const grew=stageOf(U.pts)>Q.stage0;
   const msg=p===1?'ぜんぶ正解！ すごい！':p>=.7?'いい調子！':p>=.4?'ナイスチャレンジ！':'だいじょうぶ、もう一回やってみよう！';

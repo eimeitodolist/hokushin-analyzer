@@ -19,6 +19,8 @@ const MAX_IMAGES = 10; // 成績票は1人2〜4枚、問題用紙は一度に最
 const client = new Anthropic({ timeout: API_TIMEOUT_MS, maxRetries: 2 });
 
 const app = express();
+// 英単語アプリ（/eitango）。成績分析用の大きな JSON 上限より先に登録する
+app.use(require('./eitango'));
 app.use(express.json({ limit: '50mb' }));
 
 const SYSTEM_PROMPT = `あなたは北辰テスト（株式会社北辰図書が実施する埼玉県最大の模擬試験）に精通した塾の先生です。

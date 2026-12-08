@@ -115,6 +115,8 @@ h1 span{color:var(--red)}
 .rank .row img{width:52px;height:52px}
 .rank .row.me{border-color:var(--red);background:var(--soft)}
 .rank .no{color:var(--muted)}
+.rank .ttl{min-width:0;overflow-wrap:anywhere}
+.rank .ttl small{display:block;font-size:.75rem;font-weight:500;color:var(--muted)}
 .rank .no.top{color:var(--gold-deep);font-size:1.2rem}
 .rank .cnt{font-size:1rem;font-weight:900;color:var(--fg)}
 .lead.err{color:var(--ng);font-weight:700}
@@ -410,10 +412,10 @@ async function ranking(tab,adm){
   let list=null;
   if(NET.on){
     show(head,h('p',{class:'lead',text:'よみこみ中…'}));
-    try{await sync();const r=await api('/ranking');list=r.users.map(u=>({id:u.id,name:u.name,pts:u.pts,wk:u.wkPts,me:!!U&&u.id===U.sid}))}catch(e){}
+    try{await sync();const r=await api('/ranking');list=r.users.map(u=>({id:u.id,name:u.name,pts:u.pts,wk:u.wkPts,days:u.stamps||0,me:!!U&&u.id===U.sid}))}catch(e){}
   }
   const online=!!list;
-  if(!list)list=Object.values(DB.users).map(u=>({name:u.name,pts:u.pts,wk:wkPts(u),me:u===U}));
+  if(!list)list=Object.values(DB.users).map(u=>({name:u.name,pts:u.pts,wk:wkPts(u),days:u.days.length,me:u===U}));
   const get=u=>tab==='wk'?u.wk:u.pts;list.sort((a,b)=>get(b)-get(a));
   let rank=0,prev=null;
   const keyInp=h('input',{id:'admincode',type:'password',autocomplete:'off','aria-label':'先生用の合言葉',placeholder:'先生用の合言葉'});
@@ -422,7 +424,7 @@ async function ranking(tab,adm){
     adm.msg?h('p',{class:'lead err',text:adm.msg}):null,
     h('div',{class:'list rank'},list.map((u,i)=>{const p=get(u);if(p!==prev){rank=i+1;prev=p}
       return h('div',{class:'row'+(u.me?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
-        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:u.name}),
+        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl'},u.name,h('small',{text:`Lv.${stageOf(u.pts)+1}・ログイン${u.days}日`})),
         adm.key&&online?h('button',{class:'pill del',on:{click:async()=>{
           if(adm.armed!==u.id)return ranking(tab,{key:adm.key,armed:u.id});
           try{await api('/remove',{id:u.id},{'x-eitango-admin':encodeURIComponent(adm.key)});ranking(tab,{key:adm.key})}

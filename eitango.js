@@ -129,6 +129,7 @@ api.get('/ranking', requireJoinCode, (req, res) => {
     name: u.name,
     pts: u.pts,
     wkPts: u.wk && u.wk.id === week ? u.wk.pts : 0,
+    stamps: u.stamps || 0,
   }));
   res.json({ week, users });
 });

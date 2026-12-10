@@ -595,7 +595,7 @@ function prompt(it){
 }
 
 function ask(){
-  const it=Q.list[Q.i];let answered=false,area,skip=null,hintBtn=null;
+  const it=Q.list[Q.i];let answered=false,area,skip=null,hintBtn=null,hold=false;
   const fb=h('div',{class:'fb',hidden:true});
   const next=h('button',{class:'go',hidden:true,on:{click:()=>{Q.i++;Q.i<Q.list.length?ask():result()}}},Q.i+1<Q.list.length?'つぎへ':'結果を見る');
   function finish(ok,note){
@@ -606,9 +606,9 @@ function ask(){
     fb.hidden=false;fb.className='fb '+(ok?'ok':'ng');
     fb.replaceChildren(img(ok?'ok':'ganbaru','maru pop'),h('div',null,ok?`せいかい！ +${g}pt`:'おしい！ 正解は',
       h('span',{class:'en',text:ok?it.a[0]:it.a.join(' / ')}),note&&h('small',{text:note}),
-      TTS&&SND?h('button',{class:'spk',type:'button',on:{click:()=>speak(sayText(it))}},'▶ 発音をきく'):null));
+      TTS&&SND?h('button',{class:'spk',type:'button',on:{click:()=>{hold=true;next.hidden=false;speak(sayText(it))}}},'▶ 発音をきく'):null));
     const said=speak(sayText(it));
-    if(ok){Q.right++;Promise.all([said,wait(800)]).then(()=>{if(app.contains(next))next.click()})}
+    if(ok){Q.right++;next.hidden=false;Promise.all([said,wait(800)]).then(()=>wait(1500)).then(()=>{if(!hold&&app.contains(next))next.click()})}
     else{Q.miss.push(it);next.hidden=false;next.focus()}
   }
   if(MODE==='choice'){

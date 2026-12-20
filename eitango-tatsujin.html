@@ -405,10 +405,8 @@ function users(delMode,armed){
   );
 }
 async function ranking(tab,adm){
-  tab=tab||'wk';adm=adm||{};
-  const tabBtn=(v,t)=>h('button',{'aria-pressed':String(tab===v),on:{click:()=>ranking(v,adm)}},t);
-  const head=[h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>U?home():users()}},'←'),h('h1',{text:'ランキング'})),
-    h('div',{class:'mode',role:'group','aria-label':'期間'},tabBtn('wk','今週'),tabBtn('all','ぜんぶ'))];
+  tab='all';adm=adm||{};
+  const head=[h('div',{class:'qhead'},h('button',{class:'x','aria-label':'もどる',on:{click:()=>U?home():users()}},'←'),h('h1',{text:'ランキング'}))];
   let list=null;
   if(NET.on){
     show(head,h('p',{class:'lead',text:'よみこみ中…'}));
@@ -500,21 +498,21 @@ function stampCard(){
     h('button',{class:'plain slim',on:{click:itemsScreen}},'アイテムを見る'));
 }
 
-/* ホームに出す「今週の順位」と、すぐ上・すぐ下のライバル */
+/* ホームに出す「いまの順位（いままでの合計）」と、すぐ上・すぐ下のライバル */
 function rivalCard(){
-  const me=U,box=h('button',{class:'rival',on:{click:()=>ranking()}},h('span',{class:'lead',text:'今週のランキングを よみこみ中…'}));
+  const me=U,box=h('button',{class:'rival',on:{click:()=>ranking()}},h('span',{class:'lead',text:'ランキングを よみこみ中…'}));
   (async()=>{
     await 0; /* 画面に置かれてから中身を入れる */
     let list=null;
-    if(NET.on){try{await sync();const r=await api('/ranking');list=r.users.map(u=>({name:u.name,wk:u.wkPts,me:u.id===me.sid}))}catch(e){}}
+    if(NET.on){try{await sync();const r=await api('/ranking');list=r.users.map(u=>({name:u.name,wk:u.pts,me:u.id===me.sid}))}catch(e){}}
     const online=!!list;
-    if(!list)list=Object.values(DB.users).map(u=>({name:u.name,wk:wkPts(u),me:u===me}));
+    if(!list)list=Object.values(DB.users).map(u=>({name:u.name,wk:u.pts,me:u===me}));
     if(U!==me||!app.contains(box))return;
-    const mine=(list.find(u=>u.me)||{wk:wkPts(me)}).wk,others=list.filter(u=>!u.me);
+    const mine=(list.find(u=>u.me)||{wk:me.pts}).wk,others=list.filter(u=>!u.me);
     const up=others.filter(u=>u.wk>mine).sort((a,b)=>a.wk-b.wk)[0],down=others.filter(u=>u.wk<=mine).sort((a,b)=>b.wk-a.wk)[0];
     const rank=others.filter(u=>u.wk>mine).length+1;
     box.replaceChildren(
-      h('span',{class:'rk'},h('small',{text:'今週'}),h('b',{text:rank+'位'}),h('small',{text:`${others.length+1}人中`})),
+      h('span',{class:'rk'},h('small',{text:'いま'}),h('b',{text:rank+'位'}),h('small',{text:`${others.length+1}人中`})),
       h('span',{class:'rv'},
         !others.length?h('span',{text:online?'まだ ほかの人がいないよ':'この端末には まだ1人だけ'}):null,
         up?h('span',null,'↑ ',h('b',{text:up.name}),` さんまで あと ${up.wk-mine}pt`):others.length?h('span',{class:'top1',text:'いま1位！ このままキープしよう'}):null,

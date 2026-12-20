@@ -14,3 +14,6 @@ services:
         sync: false
       - key: EITANGO_ADMIN
         sync: false
+      # 英単語アプリ：ランキングの保存先（PostgreSQL の接続文字列。未設定ならファイル保存）
+      - key: DATABASE_URL
+        sync: false

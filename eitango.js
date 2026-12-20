@@ -2,7 +2,7 @@
 
 // 英単語アプリ「EIMEI丸 英単語の達人」のランキング用サーバー。
 // 預かるのはニックネームとポイントだけ。問題ごとの記録は各生徒の端末に残る。
-// サーバーのデータが消えても、生徒がアプリを開くたびに端末から送り直されて元に戻る。
+// DATABASE_URL を設定すると記録はデータベースに残る。未設定でサーバーのデータが消えても、生徒がアプリを開くたびに端末から送り直されて元に戻る。
 
 const fs      = require('fs');
 const path    = require('path');
@@ -19,21 +19,54 @@ const MAX_NAME = 10;
 const MAX_POINTS = 10000000;
 const RATE_LIMIT_PER_MINUTE = 120;
 
+// 保存先：DATABASE_URL があれば PostgreSQL（再起動しても消えない）、なければファイル
+const DATABASE_URL = process.env.EITANGO_DATABASE_URL || process.env.DATABASE_URL || '';
+const useFile = !DATABASE_URL;
+
 let db = { users: {}, removed: [] };
-try {
-  const loaded = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+const adopt = loaded => {
   if (loaded && loaded.users) db = { users: loaded.users, removed: loaded.removed || [] };
-} catch { /* 初回起動、またはデータなし */ }
+};
+
+let pool = null;
+async function loadFromDatabase() {
+  const { Pool } = require('pg');
+  pool = new Pool({ connectionString: DATABASE_URL, max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
+  pool.on('error', err => console.error('英単語ランキングのDB接続エラー:', err.message));
+  await pool.query('CREATE TABLE IF NOT EXISTS eitango_store (k text PRIMARY KEY, v jsonb NOT NULL)');
+  const found = await pool.query("SELECT v FROM eitango_store WHERE k = 'db'");
+  if (found.rows.length) adopt(found.rows[0].v);
+}
+
+// 読み込みが終わるまで API は待つ。DBにつながらないときは空の状態で動かし、保存はしない
+// （空の内容で上書きして、残っている記録を消さないため）
+let canSave = useFile;
+const ready = useFile
+  ? Promise.resolve()
+  : loadFromDatabase().then(
+      () => { canSave = true; console.log('英単語ランキング: データベースから読み込みました'); },
+      err => console.error('英単語ランキングのDB読み込みに失敗（今回は保存しません）:', err.message));
+
+if (useFile) {
+  try { adopt(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch { /* 初回起動、またはデータなし */ }
+}
+
+function writeFile() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(db));
+  fs.renameSync(DATA_FILE + '.tmp', DATA_FILE);
+}
+const writeDatabase = () => pool.query(
+  "INSERT INTO eitango_store (k, v) VALUES ('db', $1::jsonb) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v",
+  [JSON.stringify(db)]);
 
 let saveTimer = null;
 function persist() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
+  if (saveTimer || !canSave) return;
+  saveTimer = setTimeout(async () => {
     saveTimer = null;
     try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(db));
-      fs.renameSync(DATA_FILE + '.tmp', DATA_FILE);
+      if (useFile) writeFile(); else await writeDatabase();
     } catch (err) {
       console.error('英単語ランキングの保存に失敗:', err.message);
     }
@@ -78,6 +111,7 @@ function requireJoinCode(req, res, next) {
 const router = express.Router();
 const api = express.Router();
 api.use(rateLimit, express.json({ limit: '10kb' }));
+api.use((req, res, next) => { ready.then(next); });
 
 api.get('/ping', (req, res) => {
   res.json({ ok: true, needCode: Boolean(JOIN_CODE), admin: Boolean(ADMIN_CODE) });

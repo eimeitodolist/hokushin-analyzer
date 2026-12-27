@@ -7,6 +7,7 @@
 const fs      = require('fs');
 const path    = require('path');
 const crypto  = require('crypto');
+const zlib    = require('zlib');
 const express = require('express');
 
 const DATA_DIR  = process.env.EITANGO_DATA_DIR || path.join(__dirname, 'data');
@@ -62,6 +63,7 @@ const writeDatabase = () => pool.query(
 
 let saveTimer = null;
 function persist() {
+  sealed = null;
   if (saveTimer || !canSave) return;
   saveTimer = setTimeout(async () => {
     saveTimer = null;
@@ -71,6 +73,60 @@ function persist() {
       console.error('英単語ランキングの保存に失敗:', err.message);
     }
   }, 500);
+}
+
+// ---- 控え（スナップショット）----
+// サーバーの記録が消えたときのために、ランキング全体を暗号化した「控え」を生徒の端末に預ける。
+// 中身を読めるのも作れるのもサーバーだけ（鍵は環境変数から作り、コードには書かない）。
+const SNAP_SOURCE = process.env.EITANGO_SECRET || process.env.ANTHROPIC_API_KEY || '';
+const SNAP_KEY = SNAP_SOURCE ? crypto.createHmac('sha256', SNAP_SOURCE).update('eitango-snapshot-v1').digest() : null;
+const ID_PATTERN = /^[a-f0-9]{16,64}$/;
+
+let sealed = null;
+function sealSnapshot() {
+  if (!SNAP_KEY) return '';
+  if (sealed === null) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', SNAP_KEY, iv);
+    const body = Buffer.concat([cipher.update(zlib.deflateSync(JSON.stringify(db))), cipher.final()]);
+    sealed = Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
+  }
+  return sealed;
+}
+function openSnapshot(text) {
+  if (!SNAP_KEY || typeof text !== 'string' || text.length < 40) return null;
+  try {
+    const raw = Buffer.from(text, 'base64');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', SNAP_KEY, raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    const plain = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
+    const snap = JSON.parse(zlib.inflateSync(plain, { maxOutputLength: 2 * 1024 * 1024 }).toString('utf8'));
+    return snap && typeof snap.users === 'object' ? snap : null;
+  } catch { return null; }
+}
+// 控えにいて、いまのサーバーにいない人を戻す。いまある記録のほうが新しければそのまま
+function mergeSnapshot(snap) {
+  let restored = 0;
+  for (const id of Array.isArray(snap.removed) ? snap.removed : []) {
+    if (!ID_PATTERN.test(id) || db.removed.includes(id)) continue;
+    db.removed.push(id);
+    delete db.users[id];
+  }
+  for (const [id, u] of Object.entries(snap.users)) {
+    if (!ID_PATTERN.test(id) || db.removed.includes(id)) continue;
+    if (!u || typeof u.name !== 'string' || typeof u.th !== 'string') continue;
+    const current = db.users[id];
+    if (!current) {
+      if (Object.keys(db.users).length >= MAX_USERS) break;
+      db.users[id] = u;
+      restored++;
+    } else if (current.th !== u.th) {
+      current.th = u.th; // 記録が消えている間に登録し直された場合、もとの持ち主を優先する
+      restored++;
+    }
+  }
+  if (restored) persist();
+  return restored;
 }
 
 const sha256 = text => crypto.createHash('sha256').update(String(text)).digest();
@@ -110,7 +166,9 @@ function requireJoinCode(req, res, next) {
 
 const router = express.Router();
 const api = express.Router();
-api.use(rateLimit, express.json({ limit: '10kb' }));
+const smallBody = express.json({ limit: '10kb' });
+const snapshotBody = express.json({ limit: '400kb' });
+api.use(rateLimit, (req, res, next) => (req.path === '/restore' ? snapshotBody : smallBody)(req, res, next));
 api.use((req, res, next) => { ready.then(next); });
 
 api.get('/ping', (req, res) => {
@@ -130,7 +188,7 @@ api.post('/score', requireJoinCode, (req, res) => {
   const id = String(body.id || '');
   const token = String(body.token || '');
   const name = String(body.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_NAME);
-  if (!/^[a-f0-9]{16,64}$/.test(id) || token.length < 16 || token.length > 128 || !name) {
+  if (!ID_PATTERN.test(id) || token.length < 16 || token.length > 128 || !name) {
     return res.status(400).json({ error: 'bad_request' });
   }
   if (db.removed.includes(id)) return res.status(410).json({ error: 'removed' });
@@ -165,7 +223,14 @@ api.get('/ranking', requireJoinCode, (req, res) => {
     wkPts: u.wk && u.wk.id === week ? u.wk.pts : 0,
     stamps: u.stamps || 0,
   }));
-  res.json({ week, users });
+  res.json({ week, users, snap: sealSnapshot() });
+});
+
+// 生徒の端末が預かっている控えから、消えた記録を戻す
+api.post('/restore', requireJoinCode, (req, res) => {
+  const snap = openSnapshot((req.body || {}).snap);
+  if (!snap) return res.status(400).json({ error: 'bad_snapshot' });
+  res.json({ ok: true, restored: mergeSnapshot(snap) });
 });
 
 // 先生用：不適切なニックネームなどをランキングから外す

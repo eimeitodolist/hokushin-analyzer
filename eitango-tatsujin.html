@@ -96,7 +96,25 @@ h1 span{color:var(--red)}
 .top b{font-size:1.1rem;min-width:0;overflow-wrap:anywhere}
 .pill{background:var(--soft);border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:700;color:var(--muted);flex:none}
 .grow{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--soft);border-radius:20px;padding:10px 16px 14px;text-align:center}
-.grow .maru.max{filter:drop-shadow(0 0 12px var(--gold))}
+.maru.aura.silver,.evo .aura.silver{filter:drop-shadow(0 0 8px #8fa6bd)}
+.maru.aura.gold,.evo .aura.gold{filter:drop-shadow(0 0 10px var(--gold))}
+.maru.aura.rainbow,.evo .aura.rainbow{filter:drop-shadow(0 0 10px #ff5fa2)}
+@media (prefers-reduced-motion:no-preference){.maru.aura.rainbow{animation:rainbow 3s linear infinite}
+  @keyframes rainbow{0%,100%{filter:drop-shadow(0 0 12px #ff5fa2)}33%{filter:drop-shadow(0 0 12px #f2a900)}66%{filter:drop-shadow(0 0 12px #2aa7e0)}}}
+.evo{display:flex;justify-content:center;gap:2px;width:100%;margin-top:4px}
+.evo img{width:9%;max-width:30px;aspect-ratio:1;object-fit:contain}
+.evo img.lock{filter:brightness(0);opacity:.13}
+/* お正月（12月26日〜1月15日だけ） */
+.ny{background:linear-gradient(#fff6ec,#fff 220px) no-repeat #fff}
+.nyb{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--red);color:#fff;border:3px solid var(--gold);border-radius:16px;padding:8px 12px;font-weight:900;text-align:center;line-height:1.35}
+.nyb small{display:block;font-size:.8rem;font-weight:700;color:#ffe9a8}
+.nyb .deco{font-size:1.6rem;flex:none}
+.ny .grow{background:
+  radial-gradient(circle at 50% 100%,transparent 0 8px,#f6d9a8 8px 9px,transparent 9px 13px,#f6d9a8 13px 14px,transparent 14px) 0 0/28px 14px,
+  radial-gradient(circle at 50% 100%,transparent 0 8px,#f6d9a8 8px 9px,transparent 9px 13px,#f6d9a8 13px 14px,transparent 14px) 14px 7px/28px 14px,
+  #fff8e6}
+.ny .grow.gold{box-shadow:inset 0 0 0 4px var(--gold)}
+.ny .stamps span.on,.ny .miles>span.on{box-shadow:0 0 0 2px var(--gold)}
 .grow .name{font-weight:900;font-size:1.1rem}
 .grow .name i{font-style:normal;color:var(--gold-deep);margin-right:4px}
 .pts{font-weight:900;color:var(--red);font-size:1.6rem;font-variant-numeric:tabular-nums;line-height:1.2}
@@ -306,14 +324,23 @@ let U=null,ST={};
 const isOk=it=>ST[it.id]===1||ST[it.id]===3, isWeak=it=>ST[it.id]===2;
 const done=it=>MODE==='write'?ST[it.id]===3:isOk(it);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx] */
-const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',150],[300,'ダッシュEIMEI丸','letsgo',170],[700,'メラメラEIMEI丸','ganbaru',190],[1500,'達人EIMEI丸','iine',210]];
+/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx, オーラ] */
+const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',145],[300,'ダッシュEIMEI丸','letsgo',160],[600,'にこにこEIMEI丸','ok',170],[1000,'メラメラEIMEI丸','ganbaru',180],[1500,'なかよしEIMEI丸','arigatou',190],[2200,'ノリノリEIMEI丸','iine',200],[3000,'銀の達人EIMEI丸','shouchi',205,'silver'],[4000,'金の達人EIMEI丸','letsgo',210,'gold'],[5500,'伝説のEIMEI丸','iine',215,'rainbow']];
 const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
 /* 今週のポイント（月曜はじまり） */
 const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const wkPts=u=>u.wk&&u.wk.id===weekId()?u.wk.pts:0;
 function addPts(g){U.pts+=g;if(!U.wk||U.wk.id!==weekId())U.wk={id:weekId(),pts:0};U.wk.pts+=g}
 const PT={choice:10,write:20,stamp:20,perfect:30};
+/* お正月の期間（12月26日〜1月15日）。期間が終わると自動でふつうの見た目にもどる */
+const NY=(()=>{const d=new Date(),m=d.getMonth()+1,day=d.getDate();
+  return (m===12&&day>=26)||(m===1&&day<=15)?{year:d.getFullYear()+(m===12?1:0),newYear:m===1}:null})();
+if(NY)document.body.classList.add('ny');
+const nyBanner=()=>NY?h('div',{class:'nyb'},h('span',{class:'deco','aria-hidden':'true',text:'🎍'}),
+  h('span',null,NY.newYear?'あけまして おめでとう！':'もうすぐ お正月！',h('small',{text:NY.newYear?`${NY.year}年も いっしょに がんばろう`:'冬休みも 毎日おみくじを ひこう'})),
+  h('span',{class:'deco','aria-hidden':'true',text:'🎍'})):null;
+/* お正月のおみくじ（その日さいしょのログインで1回） */
+const omikuji=()=>{const r=Math.random();return r<.15?['大吉',50]:r<.45?['中吉',30]:r<.8?['小吉',20]:['吉',10]};
 /* ログイン日数でもらえるアイテム。toggle のあるものは つける／はずす を選べる */
 const ITEMS=[
   {k:'hint',day:3,name:'ヒントめがね',desc:'10問のうち1回、ヒントがもらえる'},
@@ -342,6 +369,15 @@ function sync(){
   if(!NET.on||!U)return Promise.resolve();
   if(!U.sid){U.sid=rid(12);U.tok=rid(24);save()}
   return api('/score',{id:U.sid,token:U.tok,name:U.name,pts:U.pts,wkId:weekId(),wkPts:wkPts(U),stamps:U.days.length}).catch(()=>{})}
+
+/* ランキングを読む。サーバーの記録が消えていたら、この端末が預かっている「控え」を送って元にもどす */
+let SNAP=null;try{SNAP=JSON.parse(localStorage.getItem(KEY+'-snap')||'null')}catch(e){}
+async function loadRank(){
+  await sync();let r=await api('/ranking');
+  if(SNAP&&SNAP.snap&&SNAP.ids.some(id=>!r.users.some(u=>u.id===id))){
+    try{await api('/restore',{snap:SNAP.snap});r=await api('/ranking')}catch(e){}}
+  if(r.snap){SNAP={snap:r.snap,ids:r.users.map(u=>u.id)};try{localStorage.setItem(KEY+'-snap',JSON.stringify(SNAP))}catch(e){}}
+  return r.users}
 
 /* ---- 判定 ---- */
 const norm=s=>s.trim().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').replace(/[.?!。]+$/,'');
@@ -390,6 +426,7 @@ function users(delMode,armed){
   show(
     h('div',{class:'hero'},img('letsgo'),h('img',{src:IMG.banner,alt:'EIMEI丸（エイメイまる）',class:'banner'}),h('h1',null,'英単語の',h('span',{text:'達人'})),
       h('p',{class:'lead',text:list.length?(delMode?'消したいなまえをおしてね':'だれがやる？'):'はじめに ニックネームを作ろう'})),
+    nyBanner(),
     list.length?h('div',{class:'list users'},list.map(([id,u])=>h('button',{class:'row'+(armed===id?' del':''),on:{click:()=>{
         if(!delMode)return login(id);
         if(armed!==id)return users(true,id);
@@ -410,15 +447,15 @@ async function ranking(tab,adm){
   let list=null;
   if(NET.on){
     show(head,h('p',{class:'lead',text:'よみこみ中…'}));
-    try{await sync();const r=await api('/ranking');list=r.users.map(u=>({id:u.id,name:u.name,pts:u.pts,wk:u.wkPts,days:u.stamps||0,me:!!U&&u.id===U.sid}))}catch(e){}
+    try{list=(await loadRank()).map(u=>({id:u.id,name:u.name,pts:u.pts,days:u.stamps||0,me:!!U&&u.id===U.sid}))}catch(e){}
   }
   const online=!!list;
-  if(!list)list=Object.values(DB.users).map(u=>({name:u.name,pts:u.pts,wk:wkPts(u),days:u.days.length,me:u===U}));
-  const get=u=>tab==='wk'?u.wk:u.pts;list.sort((a,b)=>get(b)-get(a));
+  if(!list)list=Object.values(DB.users).map(u=>({name:u.name,pts:u.pts,days:u.days.length,me:u===U}));
+  const get=u=>u.pts;list.sort((a,b)=>get(b)-get(a));
   let rank=0,prev=null;
   const keyInp=h('input',{id:'admincode',type:'password',autocomplete:'off','aria-label':'先生用の合言葉',placeholder:'先生用の合言葉'});
   show(head,
-    h('p',{class:'lead',text:(online?'みんなのランキング・':'この端末のランキング・')+(tab==='wk'?'月曜から日曜のポイント':'いままでのポイント')}),
+    h('p',{class:'lead',text:online?'みんなのランキング・いままでのポイント':NET.late?'サーバーにつないでいます。少しまってから もう一度ひらいてね':'この端末のランキング・いままでのポイント'}),
     adm.msg?h('p',{class:'lead err',text:adm.msg}):null,
     h('div',{class:'list rank'},list.map((u,i)=>{const p=get(u);if(p!==prev){rank=i+1;prev=p}
       return h('div',{class:'row'+(u.me?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
@@ -446,10 +483,12 @@ async function gate(err){
 function login(id){
   U=DB.users[id];ST=U.st;X2=false;let msg=null;
   if(U.days[U.days.length-1]!==today()){
-    U.days.push(today());addPts(PT.stamp);save();
+    U.days.push(today());addPts(PT.stamp);
+    const om=NY?omikuji():null;if(om)addPts(om[1]);save();
     const d=U.days.length,got=ITEMS.find(x=>x.day===d);
     if(d===50)return ending();
     msg=got?`ログイン${d}日め！ アイテム「${got.name}」ゲット！`:`きょうのスタンプ ゲット！ +${PT.stamp}pt`;
+    if(om)msg+=`　おみくじは「${om[0]}」 +${om[1]}pt`;
   }
   home(msg);
 }
@@ -484,11 +523,12 @@ function ending(){
 function growPanel(){
   const si=stageOf(U.pts),s=STAGES[si],nx=STAGES[si+1];
   return h('div',{class:'grow'+(using('frame')?' gold':'')},
-    h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(nx?'':' max'),style:`width:${s[3]}px;height:${s[3]}px`}),
+    h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(s[4]?' aura '+s[4]:''),style:`width:${s[3]}px;height:${s[3]}px`}),
     h('div',{class:'name'},h('i',{text:'Lv.'+(si+1)}),s[1]),
     h('div',{class:'pts'},String(U.pts),h('small',{text:' pt'})),
     nx?h('span',{class:'bar'},h('i',{style:`width:${(U.pts-s[0])/(nx[0]-s[0])*100}%`})):null,
-    h('div',{class:'nextp',text:nx?`あと ${nx[0]-U.pts}pt で「${nx[1]}」に成長！`:'最高レベル！ このままポイントをためよう'}));
+    h('div',{class:'nextp',text:nx?`あと ${nx[0]-U.pts}pt で「${nx[1]}」に成長！`:'最高レベル！ このままポイントをためよう'}),
+    h('div',{class:'evo',role:'img','aria-label':`成長ずかん ${si+1} / ${STAGES.length}`},STAGES.map((x,k)=>h('img',{src:IMG[x[2]],alt:'',class:k<=si?(x[4]?'aura '+x[4]:''):'lock'}))));
 }
 function stampCard(){
   const d=U.days.length,nx=ITEMS.find(x=>x.day>d);
@@ -504,7 +544,7 @@ function rivalCard(){
   (async()=>{
     await 0; /* 画面に置かれてから中身を入れる */
     let list=null;
-    if(NET.on){try{await sync();const r=await api('/ranking');list=r.users.map(u=>({name:u.name,wk:u.pts,me:u.id===me.sid}))}catch(e){}}
+    if(NET.on){try{list=(await loadRank()).map(u=>({name:u.name,wk:u.pts,me:u.id===me.sid}))}catch(e){}}
     const online=!!list;
     if(!list)list=Object.values(DB.users).map(u=>({name:u.name,wk:u.pts,me:u===me}));
     if(U!==me||!app.contains(box))return;
@@ -526,6 +566,7 @@ function home(msg){
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
     h('div',{class:'top'},h('b',null,using('crown')?icon('crown'):null,U.name+' さん'),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
+    nyBanner(),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
     growPanel(),rivalCard(),stampCard(),
     X2?h('div',{class:'toast'},icon('ticket'),h('span',{text:'つぎの10問は ポイント2倍！ 回をえらぼう'})):
@@ -642,7 +683,7 @@ function result(){
   show(
     h('div',{class:'result'},h('div',{class:'score'},`${n}問中 `,h('b',{text:String(Q.right)}),' 問 せいかい'),
       h('div',{class:'gain',text:`+${Q.gain}pt ゲット！`+(bonus?`（全問正解ボーナス +${bonus}）`:'')}),h('p',{class:'lead',text:msg})),
-    grew?h('div',{class:'toast pop',text:'EIMEI丸が成長した！'}):null,
+    grew?h('div',{class:'toast pop',text:`「${STAGES[stageOf(U.pts)][1]}」に成長した！`}):null,
     growPanel(),
     miss.length?h('button',{class:'go',on:{click:()=>start(shuffle(miss),ri)}},'まちがえた問題をもう一度'):null,
     ri!=null?h('button',{class:miss.length?'plain':'go',on:{click:()=>start(pick(ri),ri)}},'つぎの10問へ'):null,
@@ -650,13 +691,22 @@ function result(){
     miss.length?h('div',{class:'miss'},miss.map(it=>h('div',null,h('span',{text:(it.tag?it.tag+'：':'')+it.q}),h('span',{text:it.a[0]})))):null
   );
 }
+async function connect(tries,ms){
+  for(let i=0;i<tries;i++){
+    try{const p=await Promise.race([api('/ping'),wait(ms).then(()=>{throw 0})]);
+      if(p&&p.ok===true){NET={on:true,needCode:!!p.needCode,admin:!!p.admin};return true}}
+    catch(e){if(e)await wait(3000)}}
+  return false}
 function boot(){const ids=Object.keys(DB.users);ids.length===1?login(ids[0]):users()}
 (async()=>{
   show(h('div',{class:'hero'},img('letsgo'),h('h1',null,'英単語の',h('span',{text:'達人'}))));
-  try{if(location.protocol.startsWith('http')){
-    const p=await Promise.race([api('/ping'),new Promise((_,no)=>setTimeout(no,4000))]);
-    if(p&&p.ok===true)NET={on:true,needCode:!!p.needCode,admin:!!p.admin}}}catch(e){}
+  const web=location.protocol.startsWith('http');
+  if(web&&!(await connect(1,4000)))NET.late=true;
   NET.on&&NET.needCode?gate():boot();
+  /* サーバーが休んでいて起きるのに時間がかかるとき：先にあそべるようにして、つながったら点数を送る */
+  if(NET.late&&await connect(8,20000)){
+    if(NET.needCode){if(app.querySelector('.hero,.rival'))gate();return}
+    await sync();if(app.querySelector('.rival'))home()}
 })();
 </script>
 </body>

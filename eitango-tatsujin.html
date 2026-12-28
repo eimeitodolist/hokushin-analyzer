@@ -107,6 +107,8 @@ h1 span{color:var(--red)}
 /* お正月（12月26日〜1月15日だけ） */
 .ny{background:linear-gradient(#fff6ec,#fff 220px) no-repeat #fff}
 .nyb{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--red);color:#fff;border:3px solid var(--gold);border-radius:16px;padding:8px 12px;font-weight:900;text-align:center;line-height:1.35}
+.go.omi{background:var(--gold);color:#3d2800;box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--gold)}
+.go.omi:active{background:#d99600}
 .nyb small{display:block;font-size:.8rem;font-weight:700;color:#ffe9a8}
 .nyb .deco{font-size:1.6rem;flex:none}
 .ny .grow{background:
@@ -339,7 +341,7 @@ if(NY)document.body.classList.add('ny');
 const nyBanner=()=>NY?h('div',{class:'nyb'},h('span',{class:'deco','aria-hidden':'true',text:'🎍'}),
   h('span',null,NY.newYear?'あけまして おめでとう！':'もうすぐ お正月！',h('small',{text:NY.newYear?`${NY.year}年も いっしょに がんばろう`:'冬休みも 毎日おみくじを ひこう'})),
   h('span',{class:'deco','aria-hidden':'true',text:'🎍'})):null;
-/* お正月のおみくじ（その日さいしょのログインで1回） */
+/* お正月のおみくじ（1日1回、ホームのボタンでひく） */
 const omikuji=()=>{const r=Math.random();return r<.15?['大吉',50]:r<.45?['中吉',30]:r<.8?['小吉',20]:['吉',10]};
 /* ログイン日数でもらえるアイテム。toggle のあるものは つける／はずす を選べる */
 const ITEMS=[
@@ -483,12 +485,10 @@ async function gate(err){
 function login(id){
   U=DB.users[id];ST=U.st;X2=false;let msg=null;
   if(U.days[U.days.length-1]!==today()){
-    U.days.push(today());addPts(PT.stamp);
-    const om=NY?omikuji():null;if(om)addPts(om[1]);save();
+    U.days.push(today());addPts(PT.stamp);save();
     const d=U.days.length,got=ITEMS.find(x=>x.day===d);
     if(d===50)return ending();
     msg=got?`ログイン${d}日め！ アイテム「${got.name}」ゲット！`:`きょうのスタンプ ゲット！ +${PT.stamp}pt`;
-    if(om)msg+=`　おみくじは「${om[0]}」 +${om[1]}pt`;
   }
   home(msg);
 }
@@ -568,6 +568,7 @@ function home(msg){
     h('div',{class:'top'},h('b',null,using('crown')?icon('crown'):null,U.name+' さん'),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
     nyBanner(),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
+    NY&&U.om!==today()?h('button',{class:'go omi',on:{click:()=>{const om=omikuji();U.om=today();addPts(om[1]);save();sync();home(`おみくじは「${om[0]}」！ +${om[1]}pt`)}}},'きょうの おみくじをひく'):null,
     growPanel(),rivalCard(),stampCard(),
     X2?h('div',{class:'toast'},icon('ticket'),h('span',{text:'つぎの10問は ポイント2倍！ 回をえらぼう'})):
     has('ticket')&&U.tk!==today()?h('button',{class:'go alt',on:{click:()=>{X2=true;home()}}},'2倍チケットをつかう（きょう1回）'):null,

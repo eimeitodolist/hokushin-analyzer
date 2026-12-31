@@ -99,9 +99,14 @@ h1 span{color:var(--red)}
 .maru.aura.silver,.evo .aura.silver{filter:drop-shadow(0 0 8px #8fa6bd)}
 .maru.aura.gold,.evo .aura.gold{filter:drop-shadow(0 0 10px var(--gold))}
 .maru.aura.rainbow,.evo .aura.rainbow{filter:drop-shadow(0 0 10px #ff5fa2)}
+.maru.aura.blue,.evo .aura.blue{filter:drop-shadow(0 0 10px #2aa7e0)}
+.maru.aura.purple,.evo .aura.purple{filter:drop-shadow(0 0 10px #8e5bd9)}
+.maru.aura.red,.evo .aura.red{filter:drop-shadow(0 0 10px #e8262b)}
+.maru.aura.green,.evo .aura.green{filter:drop-shadow(0 0 10px #1faa59)}
+.grow .stars{color:var(--gold);font-size:1.3rem;letter-spacing:.15em;line-height:1;text-shadow:0 1px 0 var(--gold-deep)}
 @media (prefers-reduced-motion:no-preference){.maru.aura.rainbow{animation:rainbow 3s linear infinite}
   @keyframes rainbow{0%,100%{filter:drop-shadow(0 0 12px #ff5fa2)}33%{filter:drop-shadow(0 0 12px #f2a900)}66%{filter:drop-shadow(0 0 12px #2aa7e0)}}}
-.evo{display:flex;justify-content:center;gap:2px;width:100%;margin-top:4px}
+.evo{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:100%;margin-top:4px}
 .evo img{width:9%;max-width:30px;aspect-ratio:1;object-fit:contain}
 .evo img.lock{filter:brightness(0);opacity:.13}
 /* お正月（12月26日〜1月15日だけ） */
@@ -330,8 +335,8 @@ let U=null,ST={};
 const isOk=it=>ST[it.id]===1||ST[it.id]===3, isWeak=it=>ST[it.id]===2;
 const done=it=>MODE==='write'?ST[it.id]===3:isOk(it);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx, オーラ] */
-const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',145],[300,'ダッシュEIMEI丸','letsgo',160],[600,'にこにこEIMEI丸','ok',170],[1000,'メラメラEIMEI丸','ganbaru',180],[1500,'なかよしEIMEI丸','arigatou',190],[2200,'ノリノリEIMEI丸','iine',200],[3000,'銀の達人EIMEI丸','shouchi',205,'silver'],[4000,'金の達人EIMEI丸','letsgo',210,'gold'],[5500,'伝説のEIMEI丸','iine',215,'rainbow']];
+/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx, オーラ, 星の数] */
+const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',145],[300,'ダッシュEIMEI丸','letsgo',160],[600,'にこにこEIMEI丸','ok',170],[1000,'メラメラEIMEI丸','ganbaru',180],[1500,'なかよしEIMEI丸','arigatou',190],[2200,'ノリノリEIMEI丸','iine',200],[3000,'銀の達人EIMEI丸','shouchi',205,'silver'],[4000,'金の達人EIMEI丸','letsgo',210,'gold'],[5500,'伝説のEIMEI丸','iine',215,'rainbow'],[8000,'サムライEIMEI丸','shouchi',215,'blue',1],[11000,'ニンジャEIMEI丸','letsgo',215,'purple',1],[14500,'ファイターEIMEI丸','ganbaru',215,'red',1],[18500,'ヒーローEIMEI丸','iine',215,'green',1],[23000,'キングEIMEI丸','ok',215,'gold',1],[28000,'スターEIMEI丸','arigatou',215,'blue',2],[34000,'スーパースターEIMEI丸','iine',215,'purple',2],[41000,'ドラゴンEIMEI丸','ganbaru',215,'red',2],[49000,'フェニックスEIMEI丸','letsgo',215,'green',2],[58000,'ギャラクシーEIMEI丸','shouchi',215,'rainbow',2],[68000,'ミラクルEIMEI丸','ok',215,'blue',3],[80000,'ウルトラEIMEI丸','letsgo',215,'purple',3],[94000,'レジェンドEIMEI丸','ganbaru',215,'red',3],[110000,'マスターEIMEI丸','shouchi',215,'green',3],[128000,'グランドマスターEIMEI丸','iine',215,'rainbow',3],[148000,'エンペラーEIMEI丸','arigatou',215,'gold',4],[170000,'むてきのEIMEI丸','ganbaru',215,'purple',4],[195000,'うちゅう一のEIMEI丸','letsgo',215,'blue',4],[225000,'伝説をこえたEIMEI丸','ok',215,'gold',4],[260000,'真・英単語の達人EIMEI丸','iine',215,'rainbow',5]];
 const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
 /* 今週のポイント（月曜はじまり） */
 const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -543,6 +548,7 @@ function growPanel(){
   const si=stageOf(U.pts),s=STAGES[si],nx=STAGES[si+1];
   return h('div',{class:'grow'+(using('frame')?' gold':'')},
     h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(s[4]?' aura '+s[4]:''),style:`width:${s[3]}px;height:${s[3]}px`}),
+    s[5]?h('div',{class:'stars','aria-hidden':'true',text:'★'.repeat(s[5])}):null,
     h('div',{class:'name'},h('i',{text:'Lv.'+(si+1)}),s[1]),
     h('div',{class:'pts'},String(U.pts),h('small',{text:' pt'})),
     nx?h('span',{class:'bar'},h('i',{style:`width:${(U.pts-s[0])/(nx[0]-s[0])*100}%`})):null,

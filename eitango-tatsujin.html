@@ -28,6 +28,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .maru{object-fit:contain}
+/* 色ちがい：--hue で色あいを回す */
+.maru,.evo img{filter:hue-rotate(var(--hue,0deg))}
 
 .hero{display:flex;flex-direction:column;align-items:center;text-align:center}
 .hero .maru{width:190px;height:190px}
@@ -97,16 +99,16 @@ h1 span{color:var(--red)}
 .top b{font-size:1.1rem;min-width:0;overflow-wrap:anywhere}
 .pill{background:var(--soft);border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:700;color:var(--muted);flex:none}
 .grow{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--soft);border-radius:20px;padding:10px 16px 14px;text-align:center}
-.maru.aura.silver,.evo .aura.silver{filter:drop-shadow(0 0 8px #8fa6bd)}
-.maru.aura.gold,.evo .aura.gold{filter:drop-shadow(0 0 10px var(--gold))}
-.maru.aura.rainbow,.evo .aura.rainbow{filter:drop-shadow(0 0 10px #ff5fa2)}
-.maru.aura.blue,.evo .aura.blue{filter:drop-shadow(0 0 10px #2aa7e0)}
-.maru.aura.purple,.evo .aura.purple{filter:drop-shadow(0 0 10px #8e5bd9)}
-.maru.aura.red,.evo .aura.red{filter:drop-shadow(0 0 10px #e8262b)}
-.maru.aura.green,.evo .aura.green{filter:drop-shadow(0 0 10px #1faa59)}
+.maru.aura.silver,.evo .aura.silver{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 8px #8fa6bd)}
+.maru.aura.gold,.evo .aura.gold{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px var(--gold))}
+.maru.aura.rainbow,.evo .aura.rainbow{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px #ff5fa2)}
+.maru.aura.blue,.evo .aura.blue{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px #2aa7e0)}
+.maru.aura.purple,.evo .aura.purple{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px #8e5bd9)}
+.maru.aura.red,.evo .aura.red{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px #e8262b)}
+.maru.aura.green,.evo .aura.green{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 10px #1faa59)}
 .grow .stars{color:var(--gold);font-size:1.3rem;letter-spacing:.15em;line-height:1;text-shadow:0 1px 0 var(--gold-deep)}
 @media (prefers-reduced-motion:no-preference){.maru.aura.rainbow{animation:rainbow 3s linear infinite}
-  @keyframes rainbow{0%,100%{filter:drop-shadow(0 0 12px #ff5fa2)}33%{filter:drop-shadow(0 0 12px #f2a900)}66%{filter:drop-shadow(0 0 12px #2aa7e0)}}}
+  @keyframes rainbow{0%,100%{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 12px #ff5fa2)}33%{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 12px #f2a900)}66%{filter:hue-rotate(var(--hue,0deg)) drop-shadow(0 0 12px #2aa7e0)}}}
 .evo{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:100%;margin-top:4px}
 .evo img{width:9%;max-width:30px;aspect-ratio:1;object-fit:contain}
 .evo img.lock{filter:brightness(0);opacity:.13}
@@ -179,6 +181,14 @@ button.nyb:active{background:var(--red-deep)}
 @media (prefers-reduced-motion:no-preference){.parade .maru{animation:hop 1.2s ease-in-out infinite}@keyframes hop{50%{transform:translateY(-8px)}}}
 .rival{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);border-radius:16px;padding:10px 14px;min-height:72px}
 .rival:active{background:var(--soft)}
+.champ{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--gold-bg);border:3px solid var(--gold);border-radius:16px;padding:6px 14px;font-weight:900}
+.champ:active{background:#ffe9a8}
+.champ .ico{color:var(--gold);width:1.9em;height:1.9em}
+.champ .maru{width:48px;height:48px;flex:none}
+.champ .cn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3;overflow-wrap:anywhere}
+.champ small{font-size:.75rem;color:var(--gold-deep)}
+.champ b{font-size:1.2rem}
+.champ .cp{color:var(--red);flex:none;font-variant-numeric:tabular-nums}
 .rival .rk{display:flex;flex-direction:column;align-items:center;line-height:1.2;flex:none}
 .rival .rk b{font-size:1.7rem;color:var(--red);font-variant-numeric:tabular-nums}
 .rival .rk small{font-size:.75rem;color:var(--muted)}
@@ -357,8 +367,8 @@ let U=null,ST={};
 const isOk=it=>ST[it.id]===1||ST[it.id]===3, isWeak=it=>ST[it.id]===2;
 const done=it=>MODE==='write'?ST[it.id]===3:isOk(it);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx, オーラ, 星の数] */
-const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',145],[300,'ダッシュEIMEI丸','letsgo',160],[600,'にこにこEIMEI丸','ok',170],[1000,'メラメラEIMEI丸','ganbaru',180],[1500,'なかよしEIMEI丸','arigatou',190],[2200,'ノリノリEIMEI丸','iine',200],[3000,'銀の達人EIMEI丸','shouchi',205,'silver'],[4000,'金の達人EIMEI丸','letsgo',210,'gold'],[5500,'伝説のEIMEI丸','iine',215,'rainbow'],[8000,'おうかんEIMEI丸','kihon',215,'blue',1],[11000,'ニンジャEIMEI丸','letsgo',215,'purple',1],[14500,'悪魔のEIMEI丸','akuma',215,'red',1],[18500,'天使のEIMEI丸','tenshi',215,'gold',1],[23000,'ひつじのEIMEI丸','hitsuji',215,'green',1],[28000,'パパEIMEI丸','papa',215,'gold',2],[34000,'おじいちゃんEIMEI丸','ojii',215,'purple',2],[41000,'ドラゴンEIMEI丸','akuma',215,'red',2],[49000,'フェニックスEIMEI丸','tenshi',215,'blue',2],[58000,'ギャラクシーEIMEI丸','hitsuji',215,'rainbow',2],[68000,'ミラクルEIMEI丸','kihon',215,'blue',3],[80000,'ウルトラEIMEI丸','papa',215,'purple',3],[94000,'レジェンドEIMEI丸','ojii',215,'red',3],[110000,'マスターEIMEI丸','tenshi',215,'green',3],[128000,'グランドマスターEIMEI丸','hitsuji',215,'rainbow',3],[148000,'エンペラーEIMEI丸','papa',215,'gold',4],[170000,'むてきのEIMEI丸','akuma',215,'purple',4],[195000,'うちゅう一のEIMEI丸','tenshi',215,'blue',4],[225000,'伝説をこえたEIMEI丸','ojii',215,'gold',4],[260000,'真・英単語の達人EIMEI丸','kihon',215,'rainbow',5]];
+/* 成長段階: [必要ポイント, 名前, 画像, 大きさpx, オーラ, 星の数, 色ちがいの色あい(度)] */
+const STAGES=[[0,'ねむねむEIMEI丸','suyasuya',130],[100,'きりっとEIMEI丸','shouchi',145],[300,'ダッシュEIMEI丸','letsgo',160],[600,'にこにこEIMEI丸','ok',170],[1000,'メラメラEIMEI丸','ganbaru',180],[1500,'なかよしEIMEI丸','arigatou',190],[2200,'ノリノリEIMEI丸','iine',200],[3000,'銀の達人EIMEI丸','shouchi',205,'silver'],[4000,'金の達人EIMEI丸','letsgo',210,'gold'],[5500,'伝説のEIMEI丸','iine',215,'rainbow'],[8000,'おうかんEIMEI丸','kihon',215,'blue',1],[11000,'ニンジャEIMEI丸','letsgo',215,'purple',1],[14500,'悪魔のEIMEI丸','akuma',215,'red',1],[18500,'天使のEIMEI丸','tenshi',215,'gold',1],[23000,'ひつじのEIMEI丸','hitsuji',215,'green',1],[28000,'パパEIMEI丸','papa',215,'gold',2],[34000,'おじいちゃんEIMEI丸','ojii',215,'purple',2],[41000,'ドラゴンEIMEI丸','akuma',215,'red',2,210],[49000,'フェニックスEIMEI丸','tenshi',215,'blue',2,120],[58000,'ギャラクシーEIMEI丸','hitsuji',215,'rainbow',2,270],[68000,'ミラクルEIMEI丸','kihon',215,'blue',3,160],[80000,'ウルトラEIMEI丸','papa',215,'purple',3,300],[94000,'レジェンドEIMEI丸','ojii',215,'red',3,240],[110000,'マスターEIMEI丸','tenshi',215,'green',3,100],[128000,'グランドマスターEIMEI丸','hitsuji',215,'rainbow',3,190],[148000,'エンペラーEIMEI丸','papa',215,'gold',4,330],[170000,'むてきのEIMEI丸','akuma',215,'purple',4,140],[195000,'うちゅう一のEIMEI丸','tenshi',215,'blue',4,280],[225000,'伝説をこえたEIMEI丸','ojii',215,'gold',4,220],[260000,'真・英単語の達人EIMEI丸','kihon',215,'rainbow',5]];
 const stageOf=p=>{let i=0;STAGES.forEach((s,k)=>{if(p>=s[0])i=k});return i};
 /* 今週のポイント（月曜はじまり） */
 const weekId=()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -460,6 +470,8 @@ const app=document.getElementById('app');
 const h=(tag,attrs,...kids)=>{const e=document.createElement(tag);
   for(const k in attrs||{}){const v=attrs[k];if(k==='on')for(const ev in v)e.addEventListener(ev,v[ev]);else if(k==='text')e.textContent=v;else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
   kids.flat().forEach(c=>c&&e.append(c));return e};
+/* 成長の姿の画像。色ちがいのレベルは --hue で色あいを変える */
+const stImg=(st,cls,style)=>h('img',{src:IMG[st[2]],alt:'EIMEI丸',class:cls||'maru',style:(st[6]?`--hue:${st[6]}deg;`:'')+(style||'')});
 const img=(k,cls)=>h('img',{src:IMG[k],alt:'EIMEI丸',class:cls||'maru'});
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const show=(...n)=>{app.replaceChildren(...n.flat().filter(Boolean));window.scrollTo(0,0)};
@@ -479,7 +491,7 @@ function users(delMode,armed){
         if(!delMode)return login(id);
         if(armed!==id)return users(true,id);
         delete DB.users[id];save();users(false)}}},
-      img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl',text:armed===id?'もう一度おすと消えます':u.name}),h('span',{class:'cnt',text:u.pts+' pt'})))):null,
+      stImg(STAGES[stageOf(u.pts)]),h('span',{class:'ttl',text:armed===id?'もう一度おすと消えます':u.name}),h('span',{class:'cnt',text:u.pts+' pt'})))):null,
     delMode?h('button',{class:'plain',on:{click:()=>users(false)}},'やめる'):
     h('form',{class:'newu',on:{submit:e=>{e.preventDefault();const name=inp.value.trim();if(!name)return inp.focus();
         const id='u'+Date.now().toString(36);DB.users[id]={name,pts:0,days:[],n:0,st:{}};save();login(id)}}},
@@ -507,7 +519,7 @@ async function ranking(tab,adm){
     adm.msg?h('p',{class:'lead err',text:adm.msg}):null,
     h('div',{class:'list rank'},list.map((u,i)=>{const p=get(u);if(p!==prev){rank=i+1;prev=p}
       return h('div',{class:'row'+(u.me?' me':'')},h('span',{class:'no'+(rank<=3&&p>0?' top':''),text:rank+'位'}),
-        img(STAGES[stageOf(u.pts)][2]),h('span',{class:'ttl'},u.name,h('small',{text:`Lv.${stageOf(u.pts)+1}・ログイン${u.days}日`})),
+        stImg(STAGES[stageOf(u.pts)]),h('span',{class:'ttl'},u.name,h('small',{text:`Lv.${stageOf(u.pts)+1}・ログイン${u.days}日`})),
         adm.key&&online?h('button',{class:'pill del',on:{click:async()=>{
           if(adm.armed!==u.id)return ranking(tab,{key:adm.key,armed:u.id});
           try{await api('/remove',{id:u.id},{'x-eitango-admin':encodeURIComponent(adm.key)});ranking(tab,{key:adm.key})}
@@ -569,13 +581,13 @@ function ending(){
 function growPanel(){
   const si=stageOf(U.pts),s=STAGES[si],nx=STAGES[si+1];
   return h('div',{class:'grow'+(using('frame')?' gold':'')},
-    h('img',{src:IMG[s[2]],alt:'EIMEI丸',class:'maru'+(s[4]?' aura '+s[4]:''),style:`width:${s[3]}px;height:${s[3]}px`}),
+    stImg(s,'maru'+(s[4]?' aura '+s[4]:''),`width:${s[3]}px;height:${s[3]}px`),
     s[5]?h('div',{class:'stars','aria-hidden':'true',text:'★'.repeat(s[5])}):null,
     h('div',{class:'name'},h('i',{text:'Lv.'+(si+1)}),s[1]),
     h('div',{class:'pts'},String(U.pts),h('small',{text:' pt'})),
     nx?h('span',{class:'bar'},h('i',{style:`width:${(U.pts-s[0])/(nx[0]-s[0])*100}%`})):null,
     h('div',{class:'nextp',text:nx?`あと ${nx[0]-U.pts}pt で「${nx[1]}」に成長！`:'最高レベル！ このままポイントをためよう'}),
-    h('div',{class:'evo',role:'img','aria-label':`成長ずかん ${si+1} / ${STAGES.length}`},STAGES.map((x,k)=>h('img',{src:IMG[x[2]],alt:'',class:k<=si?(x[4]?'aura '+x[4]:''):'lock'}))));
+    h('div',{class:'evo',role:'img','aria-label':`成長ずかん ${si+1} / ${STAGES.length}`},STAGES.map((x,k)=>stImg(x,k<=si?(x[4]?'aura '+x[4]:'on'):'lock'))));
 }
 function stampCard(){
   const d=U.days.length,nx=ITEMS.find(x=>x.day>d);
@@ -586,8 +598,10 @@ function stampCard(){
 }
 
 /* ホームに出す「いまの順位（いままでの合計）」と、すぐ上・すぐ下のライバル */
-function rivalCard(){
+/* もどり値は [いま1位の人の帯, 自分の順位カード] */
+function rankCards(){
   const me=U,box=h('button',{class:'rival',on:{click:()=>ranking()}},h('span',{class:'lead',text:'ランキングを よみこみ中…'}));
+  const champ=h('button',{class:'champ',hidden:true,on:{click:()=>ranking()}});
   (async()=>{
     await 0; /* 画面に置かれてから中身を入れる */
     let list=null;
@@ -605,18 +619,26 @@ function rivalCard(){
         up?h('span',null,'↑ ',h('b',{text:up.name}),` さんまで あと ${up.wk-mine}pt`):others.length?h('span',{class:'top1',text:'いま1位！ このままキープしよう'}):null,
         down?h('span',null,'↓ ',h('b',{text:down.name}),down.wk===mine?' さんと ならんでいる':` さんが ${mine-down.wk}pt差`):null),
       h('span',{class:'arrow',text:'›'}));
+    /* いま1位の人（2人以上いて、だれかがポイントを持っているときだけ） */
+    const all=others.concat([{name:me.name,wk:mine,me:true}]),best=Math.max(...all.map(u=>u.wk)),tops=all.filter(u=>u.wk===best);
+    if(all.length>1&&best>0){const t=tops.find(u=>u.me)||tops[0];
+      champ.replaceChildren(icon('crown'),stImg(STAGES[stageOf(best)]),
+        h('span',{class:'cn'},h('small',{text:online?'みんなの中で いま1位':'この端末で いま1位'}),h('b',{text:t.me?'あなたが1位！':t.name+' さん'+(tops.length>1?' ほか':'')})),
+        h('span',{class:'cp',text:best.toLocaleString()+' pt'}));
+      champ.hidden=false}
   })();
-  return box;
+  return [champ,box];
 }
 function home(msg){
+  const [champ,rival]=rankCards();
   const weak=ALL.filter(isWeak);
   const tabBtn=(v,t)=>h('button',{'aria-pressed':String(TAB===v),on:{click:()=>{TAB=v;home()}}},t);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
     h('div',{class:'top'},h('b',null,using('crown')?icon('crown'):null,U.name+' さん'),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
-    nyBanner(true),
+    champ,nyBanner(true),
     msg?h('div',{class:'toast pop'},img('arigatou'),h('span',{text:msg})):null,
-    growPanel(),rivalCard(),stampCard(),
+    growPanel(),rival,stampCard(),
     X2?h('div',{class:'toast'},icon('ticket'),h('span',{text:'つぎの10問は ポイント2倍！ 回をえらぼう'})):
     has('ticket')&&U.tk!==today()?h('button',{class:'go alt',on:{click:()=>{X2=true;home()}}},'2倍チケットをつかう（きょう1回）'):null,
     h('div',{class:'mode',role:'group','aria-label':'むずかしさ'},modeBtn('choice',`ふつう（4択） +${PT.choice}pt`),modeBtn('write',`むずかしい（書く） +${PT.write}pt`)),

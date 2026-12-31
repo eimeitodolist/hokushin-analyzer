@@ -42,6 +42,7 @@ h1 span{color:var(--red)}
 .row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;row-gap:6px;background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;width:100%}
 .row:active{background:var(--soft)}
 .row .no{font-weight:900;color:var(--red)}
+.row .no.th{font-size:.7rem;background:var(--red);color:#fff;border-radius:6px;padding:1px 6px}
 .row .ttl{font-weight:900;font-size:1.15rem}
 .row .cnt{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .row .bar{grid-column:1/-1}
@@ -326,6 +327,22 @@ D.forEach((r,ri)=>{r.secs=r.s.map(([name,type,data],si)=>{
   return{name,items};
 })});
 
+/* ---- テーマ別シリーズ：同じ問題を、種類ごとにまとめ直したもの（記録は回と共通） ---- */
+const inSec=(...names)=>it=>names.includes(D[it.r].secs[it.si].name);
+const THEMES=[
+  ['曜日・月・季節',inSec('曜日','月の名前','季節')],
+  ['数字',it=>it.tag==='英語で'],
+  ['序数（〜番目）',it=>it.tag==='序数'],
+  ['動詞（もとの形）',it=>inSec('動詞')(it)&&!it.tag],
+  ['動詞の過去形',it=>it.tag==='過去形'],
+  ['動詞の過去分詞形',it=>it.tag==='過去分詞形'],
+  ['ing形・三単現',it=>it.tag==='ing形'||it.tag==='三単現形'],
+  ['形容詞・副詞',inSec('形容詞・副詞','副詞')],
+  ['名詞',inSec('名詞')],
+  ['前置詞・接続詞',inSec('前置詞','接続詞')],
+  ['疑問詞・助動詞・代名詞',inSec('疑問詞','助動詞','代名詞')]
+].map(([t,f])=>({t,its:ALL.filter(f)}));
+
 /* ---- 記録（この端末のブラウザ内だけ。生徒ごとに分けて保存） ---- */
 const KEY='eimei-tango-v2';let DB={users:{}};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.users)DB=d}catch(e){}
@@ -442,7 +459,7 @@ const img=(k,cls)=>h('img',{src:IMG[k],alt:'EIMEI丸',class:cls||'maru'});
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const show=(...n)=>{app.replaceChildren(...n.flat().filter(Boolean));window.scrollTo(0,0)};
 const N=10;
-let MODE='choice';
+let MODE='choice',TAB='round';
 try{MODE=localStorage.getItem(KEY+'-mode')||'choice'}catch(e){}
 
 /* ---- だれがやる？（ログイン） ---- */
@@ -588,6 +605,7 @@ function rivalCard(){
 }
 function home(msg){
   const weak=ALL.filter(isWeak);
+  const tabBtn=(v,t)=>h('button',{'aria-pressed':String(TAB===v),on:{click:()=>{TAB=v;home()}}},t);
   const modeBtn=(v,t)=>h('button',{'aria-pressed':String(MODE===v),on:{click:()=>{MODE=v;try{localStorage.setItem(KEY+'-mode',v)}catch(e){};home()}}},t);
   show(
     h('div',{class:'top'},h('b',null,using('crown')?icon('crown'):null,U.name+' さん'),h('span',{class:'pills'},TTS?h('button',{class:'pill','aria-pressed':String(SND),on:{click:()=>{SND=!SND;try{localStorage.setItem(KEY+'-snd',SND?'on':'off')}catch(e){};if(SND)speak('Let\'s go!');home()}}},SND?'音 オン':'音 オフ'):null,h('button',{class:'pill',on:{click:()=>ranking()}},'ランキング'),h('button',{class:'pill',on:{click:()=>{U=null;users()}}},'ひとをかえる'))),
@@ -598,10 +616,11 @@ function home(msg){
     has('ticket')&&U.tk!==today()?h('button',{class:'go alt',on:{click:()=>{X2=true;home()}}},'2倍チケットをつかう（きょう1回）'):null,
     h('div',{class:'mode',role:'group','aria-label':'むずかしさ'},modeBtn('choice',`ふつう（4択） +${PT.choice}pt`),modeBtn('write',`むずかしい（書く） +${PT.write}pt`)),
     weak.length?h('button',{class:'weak',on:{click:()=>start(shuffle(weak).slice(0,N),null)}},img('ganbaru'),h('span',{text:'まちがえた問題をもう一度'}),h('i',{text:weak.length+'問'})):null,
-    h('div',{class:'list'},D.map((r,ri)=>{
-      const its=items(ri),ok=its.filter(done).length;
-      return h('button',{class:'row',on:{click:()=>start(pick(ri),ri)}},
-        h('span',{class:'no',text:`第${ri+1}回`}),h('span',{class:'ttl',text:r.t}),
+    h('div',{class:'mode',role:'group','aria-label':'問題のえらびかた'},tabBtn('round','回でえらぶ'),tabBtn('theme','テーマでえらぶ')),
+    h('div',{class:'list'},(TAB==='theme'?THEMES.map(x=>({no:'テーマ',t:x.t,its:x.its})):D.map((r,ri)=>({no:`第${ri+1}回`,t:r.t,its:items(ri)}))).map(({no,t,its})=>{
+      const ok=its.filter(done).length;
+      return h('button',{class:'row',on:{click:()=>start(pick(its),its)}},
+        h('span',{class:'no'+(TAB==='theme'?' th':''),text:no}),h('span',{class:'ttl',text:t}),
         h('span',{class:'cnt',text:`${ok} / ${its.length}`}),
         h('span',{class:'bar'},h('i',{style:`width:${ok/its.length*100}%`})));
     }))
@@ -609,7 +628,7 @@ function home(msg){
 }
 const items=ri=>D[ri].secs.flatMap(s=>s.items);
 /* まだクリアしていない問題から10問。ふつうは本の順、むずかしいはバラバラの順。全部クリア済みならランダムに10問。 */
-function pick(ri){const its=items(ri),todo=its.filter(it=>!done(it));
+function pick(its){const todo=its.filter(it=>!done(it));
   if(!todo.length)return shuffle(its).slice(0,N);
   return (MODE==='write'?shuffle(todo):todo).slice(0,N)}
 

@@ -327,6 +327,10 @@ D.forEach((r,ri)=>{r.secs=r.s.map(([name,type,data],si)=>{
   return{name,items};
 })});
 
+/* 本にない数字（テーマ「数字」「序数」だけに出る。回の問題と問題数は変わらない） */
+'10:ten:tenth,16:sixteen:sixteenth,17:seventeen:seventeenth,60:sixty:sixtieth,70:seventy:seventieth,80:eighty:eightieth,90:ninety:ninetieth'.split(',').forEach(e=>{
+  const[n,c,o]=e.split(':'),sec={r:0,si:D[0].secs.findIndex(s=>s.name==='数字'),q:n};
+  ALL.push(Object.assign({id:'x-n-'+n,tag:'英語で',a:[c]},sec),Object.assign({id:'x-o-'+n,tag:'序数',a:[o]},sec))});
 /* ---- テーマ別シリーズ：同じ問題を、種類ごとにまとめ直したもの（記録は回と共通） ---- */
 const inSec=(...names)=>it=>names.includes(D[it.r].secs[it.si].name);
 const THEMES=[
@@ -342,6 +346,7 @@ const THEMES=[
   ['前置詞・接続詞',inSec('前置詞','接続詞')],
   ['疑問詞・助動詞・代名詞',inSec('疑問詞','助動詞','代名詞')]
 ].map(([t,f])=>({t,its:ALL.filter(f)}));
+THEMES.filter(x=>/数/.test(x.t)).forEach(x=>x.its.sort((a,b)=>a.q-b.q)); /* 数字は小さい順 */
 
 /* ---- 記録（この端末のブラウザ内だけ。生徒ごとに分けて保存） ---- */
 const KEY='eimei-tango-v2';let DB={users:{}};
@@ -643,6 +648,9 @@ function wrongChoices(it){
       '比較級':[b+'er','more '+b,b.replace(/y$/,'i')+'er',b+last+'er',b+'est'],'最上級':[b+'est','most '+b,...sib,b]}[it.tag]||[];
     c=shuffle(uniq(made)).slice(0,3);
   }
+  /* 数字・序数は、同じ種類のなかから。つづりの似たもの（six / sixteen / sixty）を先に出す */
+  if(it.tag==='英語で'||it.tag==='序数'){const same=ALL.filter(x=>x.tag===it.tag).map(x=>x.a[0]),head=it.a[0].slice(0,3);
+    c=uniq([...shuffle(same.filter(x=>x.slice(0,3)===head)),...shuffle(same)]).slice(0,3)}
   const wc=it.a[0].split(' ').length,sec=D[it.r].secs[it.si].items.map(x=>x.a[0]),all=items(it.r).map(x=>x.a[0]);
   for(const pool of [sec.filter(x=>x.split(' ').length===wc),all.filter(x=>x.split(' ').length===wc),all]){
     if(c.length>=3)break;c=uniq([...c,...shuffle(pool)]).slice(0,3)}
